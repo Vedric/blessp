@@ -1,3 +1,5 @@
+![BLE$$ P, Streetwear et commerce en ligne](.github/banner.svg)
+
 # BLE$$ P
 
 Boutique React / TypeScript et API Express / PostgreSQL. Catalogue, panier invité ou connecté, commandes, paiement Stripe, profils, adresses, MFA, fidélité et administration.
