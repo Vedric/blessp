@@ -1,3 +1,5 @@
+![BLE$$ P — Streetwear, from storefront to fulfillment](.github/project-banner.svg)
+
 # BLE$$ P · Streetwear storefront
 
 A shopper adds the last medium hoodie to a guest cart, signs in and checks out. What happens if another customer requests the same size, or the payment provider delivers the same event twice?
@@ -6,9 +8,11 @@ BLE$$ P pairs a React and TypeScript storefront with an Express API and PostgreS
 
 <p align="center">
   <img src="https://react.dev/favicon.ico" height="30" title="React" alt="React"> &nbsp;
+  <img src="https://explore-feed.github.com/topics/typescript/typescript.png" height="30" title="TypeScript" alt="TypeScript"> &nbsp;
   <img src="https://avatars.githubusercontent.com/u/65625612?s=200&v=4" height="30" title="Vite" alt="Vite"> &nbsp;
   <img src="https://avatars.githubusercontent.com/u/67109815?s=200&v=4" height="30" title="Tailwind CSS" alt="Tailwind CSS"> &nbsp;
   <img src="https://avatars.githubusercontent.com/u/9950313?s=200&v=4" height="30" title="Node.js" alt="Node.js"> &nbsp;
+  <img src="https://github.com/expressjs.png?size=64" height="30" title="Express" alt="Express"> &nbsp;
   <img src="https://avatars.githubusercontent.com/u/17219288?s=200&v=4" height="30" title="Prisma" alt="Prisma"> &nbsp;
   <img src="https://www.postgresql.org/media/img/about/press/elephant.png" height="30" title="PostgreSQL" alt="PostgreSQL"> &nbsp;
   <img src="https://avatars.githubusercontent.com/u/1529926?s=200&v=4" height="30" title="Redis" alt="Redis"> &nbsp;
