@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-labelledby="title">
+<title id="title">BLE$$ P — Streetwear, from storefront to fulfillment</title>
+<defs>
+<linearGradient id="bg"><stop stop-color="#0b101e"/><stop offset="1" stop-color="#361935"/></linearGradient>
+<pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1.25" fill="#ff9776" opacity=".28"/></pattern>
+</defs>
+<rect width="1200" height="280" rx="20" fill="url(#bg)"/>
+<rect x="735" width="450" height="280" fill="url(#grid)"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<path stroke="#ff9776" stroke-width="4" d="M60 59h38"/>
+<text x="114" y="65" font-family="monospace" font-size="17" font-weight="bold" letter-spacing="3" fill="#ff9776">03   /   COMMERCE</text>
+<text x="56" y="151" font-size="74" font-weight="700" letter-spacing="-2" fill="#fafbff">BLE$$ P</text>
+<text x="60" y="211" font-size="25" fill="#d0dbe8">Streetwear, from storefront to fulfillment</text>
+</g>
+<g transform="translate(963 140)" color="#ff9776" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"><path d="M-43-70l-67 32 22 51 28-11v84H60V2l28 11 22-51-67-32Q0-17-43-70Z" fill="#361935"/><path d="M-43-70Q0 5 43-70M-57 71H57M-79-52l-15 6M79-52l15 6"/><path stroke-width="8" d="M-23 42L-2 0M3 42L24 0"/></g>
+</svg>
