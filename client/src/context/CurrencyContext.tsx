@@ -53,6 +53,10 @@ function getStoredCurrency(): CurrencyCode {
   return 'CAD';
 }
 
+export function formatCad(cents: number): string {
+  return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100) + ' CAD';
+}
+
 export function CurrencyProvider({ children }: { children: ReactNode }) {
   const [currency, setCurrencyState] = useState<CurrencyCode>(getStoredCurrency);
   const [rates, setRates] = useState<ExchangeRates | null>(null);
@@ -61,14 +65,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     api
       .get<ExchangeRates>('/currencies/rates')
       .then((data) => setRates(data))
-      .catch(() => {
-        // Fall back to default rates when the API is unreachable
-        setRates({
-          base: 'CAD',
-          rates: { CAD: 1.0, USD: 0.74, EUR: 0.68, GBP: 0.58, CHF: 0.65 },
-          updatedAt: new Date().toISOString(),
-        });
-      });
+      .catch(() => setRates(null));
   }, []);
 
   const setCurrency = useCallback((code: CurrencyCode) => {
@@ -82,16 +79,11 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 
   const formatPrice = useCallback(
     (cents: number): string => {
-      const config = CURRENCY_CONFIG[currency];
-
-      // Convert from CAD (base) to the selected currency
-      let convertedCents = cents;
-      if (currency !== 'CAD' && rates) {
-        const rate = rates.rates[currency];
-        if (rate) {
-          convertedCents = Math.round(cents * rate);
-        }
-      }
+      const rate = rates?.rates?.[currency];
+      const available = !!rate && Number.isFinite(rate) && rate > 0;
+      const config = CURRENCY_CONFIG[available ? currency : 'CAD'];
+      if (currency !== 'CAD' && !available) return formatCad(cents);
+      const convertedCents = currency === 'CAD' || !available ? cents : Math.round(cents * rate);
 
       return new Intl.NumberFormat(config.locale, {
         style: 'currency',

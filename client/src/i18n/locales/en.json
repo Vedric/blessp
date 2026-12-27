@@ -153,10 +153,10 @@
     "exploreCollection": "Explore Collection",
     "premiumMaterials": "Premium Materials",
     "premiumMaterialsDesc": "Sourced from the finest mills, every fabric is chosen for its hand feel, drape, and lasting quality.",
-    "freeShipping": "Free Shipping",
-    "freeShippingDesc": "Complimentary delivery on all orders over $100. Your pieces arrive beautifully packaged.",
-    "easyReturns": "Easy Returns",
-    "easyReturnsDesc": "Not the right fit? Return within 30 days for a full refund, no questions asked.",
+    "freeShipping": "Shipping in Canada",
+    "freeShippingDesc": "Review shipping costs before payment.",
+    "easyReturns": "Need help?",
+    "easyReturnsDesc": "Contact us with your order number.",
     "followUs": "Follow Us",
     "editorial": {
       "eyebrow": "The BLE$$ P collection",
@@ -328,9 +328,9 @@
     "stockUnavailable": "Unable to check availability. Please try again."
   },
   "delivery": {
-    "freeShipping": "Complimentary shipping on orders over $100",
+    "freeShipping": "Shipping in Canada",
     "estimatedDelivery": "Estimated delivery: {{range}}",
-    "returns": "Free returns within 30 days"
+    "returns": "View return conditions"
   },
   "checkout": {
     "steps": {
@@ -367,6 +367,9 @@
     "percentOff": "{{value}}% off",
     "amountOff": "{{value}} off",
     "paymentError": "Payment failed. Please try again.",
+    "orderUnavailable": "Could not verify the order. Try again before paying.",
+    "paymentPending": "We are checking your payment. Check its status before trying again.",
+    "reservationExpired": "The reservation expired. Review your cart before starting again.",
     "paymentNotCompleted": "Payment was not completed. Please try again.",
     "paymentLoading": "Payment system is still loading. Please wait a moment.",
     "cardFormError": "Unable to load the card form. Please refresh and try again.",
@@ -385,13 +388,16 @@
       "itemsOrdered": "Items Ordered",
       "qty": "Qty: {{count}}",
       "shippingAddress": "Shipping Address",
-      "estimatedDelivery": "Estimated Delivery",
-      "deliveryTimeframe": "5–7 business days",
+      "estimatedDelivery": "Delivery updates",
+      "deliveryTimeframe": "Check your order for updates.",
       "paymentSummary": "Payment Summary"
     },
+    "amountDue": "Amount due",
+    "estimateBeforeTax": "Estimate before tax",
+    "taxNotice": "Any applicable taxes will appear before you confirm payment.",
     "disclosures": {
       "currency": "All orders are processed and charged in Canadian dollars (CAD).",
-      "deliveryEstimate": "Estimated delivery: 5 to 7 business days.",
+      "deliveryEstimate": "Delivery in Canada. We will confirm delivery times before opening.",
       "customs": "International orders may be subject to customs duties and import taxes payable to the destination country by the recipient.",
       "finalAmount": "The total shown above is the final amount payable, confirmed before you complete your payment."
     },
@@ -543,26 +549,26 @@
       "sending": "Sending..."
     },
     "messageSent": "Message Sent",
-    "messageSentDesc": "Thank you for reaching out. Our team will get back to you within 24 to 48 business hours.",
+    "messageSentDesc": "Thank you for getting in touch. We will reply by email.",
     "sendAnother": "Send Another Message",
     "getInTouch": "Get in Touch",
     "info": {
       "returns": "Returns",
       "followUs": "Follow Us",
-      "responseTime": "Response Time",
-      "responseTimeDesc": "We aim to respond to all inquiries within 24 to 48 business hours."
+      "responseTime": "Email support",
+      "responseTimeDesc": "Check your email address before sending your message."
     },
     "faqTitle": "Frequently Asked Questions",
     "faq": {
       "shippingQ": "How long does shipping take?",
       "shippingA": "We deliver within Canada only. Shipping fees and delivery times will be confirmed before the shop opens.",
       "returnPolicyQ": "What is your return policy?",
-      "returnPolicyA": "We offer a 30-day return window from the date of delivery. Items must be unworn, unwashed, and in their original condition with all tags attached. Visit our Return Policy page for full details.",
+      "returnPolicyA": "We will publish our return terms before opening. For a request, include your order number in the contact form.",
       "viewReturnPolicy": "View Return Policy",
       "internationalQ": "Do you offer international shipping?",
       "internationalA": "We currently deliver within Canada only. International shipping is not available.",
       "trackOrderQ": "How can I track my order?",
-      "trackOrderA": "Once your order has shipped, you will receive an email with a tracking number and a link to the carrier's tracking page. You can also view your order status by logging into your account and visiting the Orders section.",
+      "trackOrderA": "Open Orders in your profile. Guests can use their order number and checkout email. When available, the tracking number appears with the carrier name.",
       "trueSizeQ": "Are your products true to size?",
       "trueSizeA": "Our garments are designed with a relaxed, contemporary fit. We recommend consulting the size guide available on each product page. If you are between sizes, we suggest sizing up for a more relaxed look or sizing down for a fitted silhouette."
     },
@@ -883,13 +889,13 @@
       },
       "shipping": {
         "title": "6. Shipping and Delivery",
-        "content": "Shipping times are estimates and may vary. We are not responsible for delays caused by carriers or customs. Risk of loss and title pass to you upon delivery to the carrier.",
-        "body": "Delivery times are indicative. Title and risk of loss pass to you on delivery to the address you provided. Any customs fees or import taxes are your responsibility."
+        "content": "We ship within Canada. Shipping costs appear before payment.",
+        "body": "We ship within Canada. Shipping costs appear before payment."
       },
       "returns": {
         "title": "7. Returns and Refunds",
-        "content": "Please refer to our Return Policy for detailed information about returns, exchanges, and refunds. Items must be returned within 30 days of delivery in their original condition.",
-        "body": "You may request a return or exchange within the window described in our Return Policy. Items must be unworn, unwashed and in their original packaging."
+        "content": "We will publish return and refund terms before opening the store.",
+        "body": "We will publish return and refund terms before opening the store."
       },
       "intellectual": {
         "title": "8. Intellectual Property",
@@ -966,49 +972,49 @@
   },
   "returnPolicy": {
     "title": "Return Policy",
-    "subtitle": "Hassle-free returns within 30 days",
+    "subtitle": "We will publish the final terms before the store opens.",
     "highlights": {
-      "window": "30-Day Window",
-      "windowDesc": "From date of delivery",
-      "originalCondition": "Original Condition",
-      "originalConditionDesc": "Unworn with tags attached",
-      "freeReturns": "Free Returns",
-      "freeReturnsDesc": "On all domestic orders",
-      "refundTime": "5–10 Business Days",
-      "refundTimeDesc": "Refund processing time"
+      "window": "Your order",
+      "windowDesc": "Keep your order number",
+      "originalCondition": "Your item",
+      "originalConditionDesc": "Keep the tags",
+      "freeReturns": "Sending the parcel",
+      "freeReturnsDesc": "Wait for instructions",
+      "refundTime": "Refund",
+      "refundTimeDesc": "Updates by email"
     },
     "sections": {
       "overview": {
         "title": "Overview",
-        "content": "At BLE$$ P, we are committed to ensuring your complete satisfaction with every purchase. We understand that sometimes an item may not meet your expectations, and we want the return process to be as seamless as possible.\n\nThis Return Policy outlines the terms and conditions for returning or exchanging products purchased through our website. Please read this policy carefully before initiating a return."
+        "content": "Use the contact form for questions. We can guide you based on your order."
       },
       "eligibility": {
         "title": "Eligibility",
-        "content": "Items are eligible for return within 30 days of the delivery date. To qualify for a return, the following conditions must be met:\n\n• The item must be unworn, unwashed, and free of any alterations.\n• All original tags and labels must be attached.\n• The item must be returned in its original packaging.\n• Proof of purchase (order confirmation email or receipt) is required.\n\nItems returned outside the 30-day window or that do not meet the above conditions may be refused or returned to you at your expense."
+        "content": "We will confirm return windows, conditions and costs before the store opens."
       },
       "condition": {
-        "title": "Condition Requirements",
-        "content": "We inspect all returned items upon receipt. Items must be in resalable condition to qualify for a refund or exchange. This means:\n\n• No signs of wear, including odors, stains, pet hair, or makeup marks.\n• No missing buttons, zippers, or other components.\n• Items must not have been tailored or altered in any way.\n• Shoes must be returned in their original shoe box, which must be in its original condition.\n\nWe reserve the right to decline a return if the item does not meet these requirements."
+        "title": "Item condition",
+        "content": "Keep the tags and packaging if you have them. Describe the condition of the item in your message."
       },
       "process": {
         "title": "How to Initiate a Return",
-        "content": "To start a return, please follow these steps:\n\n1. Contact our support team through the contact form. Include your order number and the item(s) you wish to return.\n\n2. You will receive a Return Merchandise Authorization (RMA) number along with detailed instructions and a prepaid return shipping label (for domestic orders).\n\n3. Pack the item(s) securely in their original packaging, attach the return label, and drop the package off at the designated carrier location.\n\n4. Once your return is received and inspected, we will notify you by email regarding the status of your refund or exchange.\n\nPlease do not send items back without first obtaining an RMA number, as unauthorized returns may not be processed."
+        "content": "Include the order number, item and reason for the return. Wait for a reply from customer service before shipping the parcel."
       },
       "refunds": {
         "title": "Refund Process",
-        "content": "Approved refunds will be issued to your original payment method. Please allow 5 to 10 business days for the refund to appear on your statement after we have processed the return.\n\n• Credit/debit card refunds may take an additional 2 to 5 business days depending on your financial institution.\n• Original shipping costs are non-refundable unless the return is due to a defect or an error on our part.\n• If you paid using a promotional code or gift card, the refund will be issued as store credit.\n\nYou will receive an email confirmation once your refund has been processed."
+        "content": "For an approved refund, check your confirmation email. The posting time depends on your payment method."
       },
       "exchanges": {
         "title": "Exchanges",
-        "content": "We offer exchanges for a different size or color of the same item, subject to availability. To request an exchange, please follow the same process as a return and indicate your preferred replacement item.\n\nIf the requested item is not available, we will issue a full refund to your original payment method.\n\nExchanges are processed within 3 to 5 business days of receiving the returned item. A new order confirmation will be sent to your email with updated tracking information."
+        "content": "For a different size or colour, ask customer service to check availability and options."
       },
       "nonReturnable": {
-        "title": "Non-Returnable Items",
-        "content": "The following items are final sale and cannot be returned or exchanged:\n\n• Items marked as \"Final Sale\" or purchased during clearance promotions.\n• Gift cards.\n• Intimate apparel and swimwear (for hygiene reasons).\n• Items that have been personalized or customized.\n• Items purchased through third-party retailers (please refer to the retailer's return policy).\n\nPlease review product descriptions carefully before purchasing, as non-returnable items will be clearly indicated on the product page."
+        "title": "Special cases",
+        "content": "For a set, tell us which pieces are affected and keep the others until we reply."
       },
       "damaged": {
         "title": "Damaged or Defective Items",
-        "content": "If you receive an item that is damaged, defective, or incorrect, please contact us within 48 hours of delivery. Include your order number, a description of the issue, and photographs of the item and packaging.\n\nWe will arrange for a prepaid return label at no cost to you and, depending on your preference, provide a replacement item or a full refund, including any original shipping charges.\n\nQuality is at the core of everything we do, and we take reports of defective items very seriously. Your feedback helps us maintain the standards our customers expect."
+        "content": "If the item is damaged or incorrect, contact us. Keep photos of the item and parcel if possible."
       },
       "contact": {
         "title": "Contact for Returns",
@@ -1018,7 +1024,7 @@
     "contactInfo": {
       "department": "Returns Department",
       "generalInquiries": "General inquiries:",
-      "responseTime": "Response time: within 24 to 48 business hours"
+      "responseTime": "Reply by email"
     },
     "needHelp": "Need further assistance?",
     "viewTerms": "Terms & Conditions"

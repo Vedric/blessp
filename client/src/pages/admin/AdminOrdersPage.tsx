@@ -1,3 +1,4 @@
+import { TaxBreakdown } from '@/components/common/TaxBreakdown';
 import { Shipment } from '@/components/common/Shipment';
 import { Pagination } from '@/components/common/Pagination';
 import { useEffect, useState, useCallback } from 'react';
@@ -248,6 +249,7 @@ export default function AdminOrdersPage() {
                         </div>
 
                         <p className="mt-4 text-sm">{t(`orders.paymentStatus.${order.paymentStatus}`)} · {t('orders.refundedAmount', { defaultValue: 'Refunded' })}: {formatPrice(order.refundedCents)}</p>
+                        <TaxBreakdown lines={order.taxLines} />
                         <Shipment order={order} />
                         {order.status === 'processing' && (
                           <fieldset className="mt-5 min-w-0 space-y-3">

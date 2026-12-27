@@ -68,6 +68,7 @@ services:
       # to boot without EMAIL_FROM and at least one provider key).
       EMAIL_FROM: ${EMAIL_FROM:?Set EMAIL_FROM in your .env file}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:?Set the real support mailbox}
+      TAX_RULES_JSON: ${TAX_RULES_JSON:?Set approved tax rules for all Canadian destinations}
       SHIPPING_RATES_JSON: ${SHIPPING_RATES_JSON:?Set explicitly approved country shipping rates}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       POSTMARK_API_KEY: ${POSTMARK_API_KEY:-}

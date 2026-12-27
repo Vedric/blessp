@@ -55,6 +55,16 @@ export function clearGuestCart(): void {
   }
 }
 
+// Match the original row ID so a removed and re-added variant stays in the cart.
+export function removePaidGuestItems(purchased: CartItem[]): void {
+  const quantities = new Map(purchased.map(item => [item.id, item.quantity]));
+  const remaining = readGuestCart().map(item => ({
+    ...item, quantity: item.quantity - (quantities.get(item.id) ?? 0),
+  })).filter(item => item.quantity > 0);
+  if (remaining.length) writeGuestCart(remaining);
+  else clearGuestCart();
+}
+
 export function addGuestCartItem(
   product: CartItemProduct,
   size: string,

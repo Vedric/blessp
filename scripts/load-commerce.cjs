@@ -66,6 +66,11 @@ async function phase(name, concurrency, work) {
   try {
     await bootstrap.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`); schemaCreated = true;
     execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy'], { cwd: path.join(__dirname, '../server'), env: process.env, stdio: 'pipe' });
+    const { provinces } = require('../server/dist/core/config/commerce.schema');
+    const regions = Object.fromEntries(provinces.map(code => [code, []]));
+    process.env.TAX_RULES_JSON = JSON.stringify({
+      ...regions, QC: [{ code: 'GST', rateMilliPercent: 5000, taxShipping: true }],
+    });
     ({ prisma } = require('../server/dist/core/database/client'));
     const products = Array.from({ length: 1000 }, (_, i) => ({ id: randomUUID(), name: `Load product ${i}`, price: 2500 + i, category: i % 2 ? 'hoodies' : 'pants', colors: ['Black'], sizes: ['M'] }));
     await prisma.product.createMany({ data: products });
@@ -88,13 +93,20 @@ async function phase(name, concurrency, work) {
     await phase('checkout-and-cancel', 16, async (send, worker) => {
       for (let attempt = 0; attempt < 12; attempt++) {
         const product = products[1 + worker];
-        const body = { ...shipping, email: 'load@example.com', checkoutKey: randomUUID(), items: [{ productId: product.id, size: 'M', color: 'Black', quantity: 1 }] };
+        const destination = worker % 2 === 0 ? shipping : { ...shipping, province: 'ON', city: 'Ottawa', postalCode: 'K1A 0B1' };
+        const body = { ...destination, email: 'load@example.com', checkoutKey: randomUUID(), items: [{ productId: product.id, size: 'M', color: 'Black', quantity: 1 }] };
         const created = await send('/api/v1/orders/guest', body); assert.equal(created.status, 201);
-        assert.equal(created.data.totalCents, product.price + 995);
+        const taxable = worker % 2 === 0;
+        const tax = taxable ? Math.round((product.price + 995) / 20) : 0;
+        assert.equal(created.data.taxCents, tax);
+        assert.equal(created.data.totalCents, product.price + 995 + tax);
         const replay = await send('/api/v1/orders/guest', body); assert.equal(replay.status, 201); assert.equal(replay.data.id, created.data.id);
+        assert.equal(replay.data.totalCents, created.data.totalCents);
+        assert.deepEqual(replay.data.taxLines, created.data.taxLines);
         const cancelled = await send('/api/v1/payments/cancel', { orderId: created.data.id, email: body.email }); assert.equal(cancelled.status, 204);
       }
     });
+    assert.equal(await prisma.order.count({ where: { taxCents: { gt: 0 } } }), 96);
     assert.equal(await prisma.order.count(), 192);
     assert.equal(await prisma.order.count({ where: { status: 'cancelled' } }), 192);
     assert.equal((await prisma.productVariant.aggregate({ _sum: { stock: true } }))._sum.stock, 1000000);
@@ -110,7 +122,7 @@ async function phase(name, concurrency, work) {
     assert.equal((await prisma.productVariant.findFirstOrThrow({ where: { productId: last.id } })).stock, 0);
     assert.equal(await prisma.order.count({ where: { status: 'pending' } }), 7);
     assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/health/ready`)).status, 200);
-    report.invariants = { cancelledOrders: 192, duplicateOrders: 0, burstOrders: 7, rejectedBuyers: 57, availableBurstStock: 0, readyAfterLoad: true };
+    report.invariants = { taxedOrdersCancelled: 96, untaxedOrdersCancelled: 96, cancelledOrders: 192, duplicateOrders: 0, burstOrders: 7, rejectedBuyers: 57, availableBurstStock: 0, readyAfterLoad: true };
     report.passed = true;
   } catch (error) {
     report.failure = error.message; process.exitCode = 1;

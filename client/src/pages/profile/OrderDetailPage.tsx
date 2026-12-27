@@ -1,3 +1,4 @@
+import { TaxBreakdown } from '@/components/common/TaxBreakdown';
 import { Shipment } from '@/components/common/Shipment';
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -6,7 +7,7 @@ import { Package, MapPin, CreditCard } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { api } from '@/lib/api';
-import { useCurrency } from '@/context/CurrencyContext';
+import { formatCad as formatPrice } from '@/context/CurrencyContext';
 import { formatDate, cn } from '@/lib/utils';
 import { OrderTimeline } from '@/components/order/OrderTimeline';
 import type { Order } from '@/lib/types';
@@ -35,7 +36,6 @@ export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { formatPrice } = useCurrency();
 
   useEffect(() => {
     const fetchOrder = async () => {
@@ -219,11 +219,11 @@ export default function OrderDetailPage() {
                 </h2>
               </div>
               <div className="mt-4 space-y-3">
-                <div className="flex justify-between text-sm">
+                <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-sm">
                   <span className="text-neutral-500">{t('common.subtotal')}</span>
                   <span className="text-neutral-900">{formatPrice(subtotal)}</span>
                 </div>
-                <div className="flex justify-between text-sm">
+                <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-sm">
                   <span className="text-neutral-500">{t('common.shipping')}</span>
                   <span className={cn(
                     'text-neutral-900',
@@ -232,13 +232,14 @@ export default function OrderDetailPage() {
                     {shipping <= 0 ? t('common.free') : formatPrice(shipping)}
                   </span>
                 </div>
+                <TaxBreakdown lines={order.taxLines} />
                 {order.discountCents > 0 && (
-                  <div className="flex justify-between text-sm">
+                  <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-sm">
                     <span className="text-neutral-500">{t('common.discount')}</span>
                     <span className="text-neutral-900">−{formatPrice(order.discountCents)}</span>
                   </div>
                 )}
-                <div className="flex justify-between border-t border-neutral-100 pt-3 text-sm font-medium">
+                <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 border-t border-neutral-100 pt-3 text-sm font-medium">
                   <span className="text-neutral-900">{t('common.total')}</span>
                   <span className="text-neutral-900">
                     {formatPrice(order.totalCents)}

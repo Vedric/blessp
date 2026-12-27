@@ -1,7 +1,7 @@
 import { createECDH } from 'node:crypto';
 import 'dotenv/config';
 import { z } from 'zod';
-import { ShippingRatesJsonSchema } from './commerce.schema';
+import { ShippingRatesJsonSchema, TaxRulesJsonSchema } from './commerce.schema';
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -43,6 +43,7 @@ const EnvSchema = z.object({
   EMAIL_FROM: z.string().optional(),
   SUPPORT_EMAIL: z.string().trim().email().optional(),
   SHIPPING_RATES_JSON: ShippingRatesJsonSchema.optional(),
+  TAX_RULES_JSON: TaxRulesJsonSchema.optional(),
   RESEND_API_KEY: z.string().optional(),
   POSTMARK_API_KEY: z.string().optional(),
   POSTMARK_STREAM: z.string().default('outbound'),
@@ -91,7 +92,8 @@ function loadEnv(): EnvConfig {
   if (parsed.data.NODE_ENV === 'production') {
     const missing: string[] = [];
     if (!parsed.data.SUPPORT_EMAIL) missing.push('SUPPORT_EMAIL');
-    if (!parsed.data.SHIPPING_RATES_JSON) missing.push('SHIPPING_RATES_JSON');
+    if (parsed.data.SHIPPING_RATES_JSON?.length !== 1 || parsed.data.SHIPPING_RATES_JSON[0].country !== 'CA') missing.push('SHIPPING_RATES_JSON (CA only)');
+    if (!parsed.data.TAX_RULES_JSON) missing.push('TAX_RULES_JSON');
     if (!parsed.data.MFA_ENCRYPTION_KEY) missing.push('MFA_ENCRYPTION_KEY');
     if (!parsed.data.METRICS_TOKEN) missing.push('METRICS_TOKEN');
     if (!process.env.CLIENT_URL || !parsed.data.CLIENT_URL.startsWith('https://')) missing.push('CLIENT_URL (HTTPS)');

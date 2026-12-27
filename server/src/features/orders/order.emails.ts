@@ -1,3 +1,4 @@
+import type { TaxLine } from '../../core/config/commerce.schema';
 import { escapeHtml } from '../../core/email/html';
 import type { EmailPayload } from '../../core/email/email.service';
 
@@ -6,6 +7,7 @@ interface OrderConfirmationData {
   orderId: string;
   orderNumber?: string;
   shippingCents?: number;
+  taxLines?: TaxLine[];
   customerEmail: string;
   customerName: string;
   items: Array<{
@@ -57,6 +59,11 @@ export function orderConfirmationPayload(data: OrderConfirmationData): EmailPayl
     })
     .join('');
 
+  const taxRows = (data.taxLines ?? []).map(line => {
+    const label = locale === 'fr' ? { GST: 'TPS', QST: 'TVQ', PST: 'TVP', RST: 'TVD', HST: 'TVH' }[line.code] : line.code;
+    const rate = (line.rateMilliPercent / 1000).toLocaleString(locale === 'fr' ? 'fr-CA' : 'en-CA');
+    return '<tr><td colspan="2">' + escapeHtml(label) + ' (' + rate + ' %)</td><td style="text-align:right">' + formatCents(line.amountCents) + '</td></tr>';
+  }).join('');
   const discountRow = data.discountCents > 0
     ? `
       <tr>
@@ -165,6 +172,7 @@ export function orderConfirmationPayload(data: OrderConfirmationData): EmailPayl
                 </tr>
                 ${discountRow}
                 <tr><td colspan="2">${copy.shipping}</td><td style="text-align:right">${formatCents(data.shippingCents ?? 0)}</td></tr>
+                ${taxRows}
                 <tr>
                   <td colspan="2" style="padding:12px 0 0;font-size:16px;font-weight:600;color:#171717;border-top:1px solid #e5e5e5;">
                     Total

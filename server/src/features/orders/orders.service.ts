@@ -1,6 +1,7 @@
 import { notifyOrderUpdate } from './order.notifications';
 import crypto from 'node:crypto';
-import { quoteShipping } from '../commerce/commerce.service';
+import type { TaxLine } from '../../core/config/commerce.schema';
+import { quoteShipping, quoteTaxes } from '../commerce/commerce.service';
 import { Prisma, type Order, type OrderItem } from '@prisma/client';
 import { NotFoundError, ForbiddenError, ValidationError, ConflictError } from '../../core/errors/http.errors';
 import { OrdersRepository, generateOrderNumber } from './orders.repository';
@@ -98,14 +99,16 @@ export class OrdersService {
         await tx.coupon.update({ where: { id: coupon.id }, data: { currentUses: { increment: 1 } } });
       }
       const shippingCents = quoteShipping(dto.country, subtotal - discountCents);
-      const totalCents = subtotal - discountCents + shippingCents;
+      const taxLines = quoteTaxes(dto.province, subtotal - discountCents, shippingCents);
+      const taxCents = taxLines.reduce((sum, line) => sum + line.amountCents, 0);
+      const totalCents = subtotal - discountCents + shippingCents + taxCents;
       if (!Number.isSafeInteger(totalCents) || totalCents > MAX_AMOUNT_CENTS) throw new ValidationError('Order total exceeds the supported amount.');
       const { firstName, lastName, phone, addressLine1, addressLine2, city, postalCode, province, country } = dto;
       return tx.order.create({ data: {
         locale: dto.locale ?? 'en',
         userId, guestEmail: userId ? null : (dto as GuestOrderDto).email.toLowerCase(),
         checkoutKey, requestHash, orderNumber: generateOrderNumber(), totalCents,
-        discountCents, shippingCents, couponCode, couponReserved: !!couponCode, expiresAt: new Date(Date.now() + 30 * 60000),
+        discountCents, shippingCents, taxCents, taxLines, couponCode, couponReserved: !!couponCode, expiresAt: new Date(Date.now() + 30 * 60000),
         shippingAddress: { firstName, lastName, phone, addressLine1, addressLine2, city, postalCode, province, country },
         billingAddress: dto.billingAddress ?? Prisma.JsonNull,
         items: { create: items }, statusHistory: { create: { status: 'pending', note: 'Inventory reserved for 30 minutes; payment pending.' } },
@@ -212,6 +215,8 @@ export class OrdersService {
     guestEmail?: string | null;
     totalCents: number;
     shippingCents: number;
+    taxCents: number;
+    taxLines: Prisma.JsonValue;
     discountCents: number;
     couponCode: string | null;
     status: string;
@@ -244,6 +249,8 @@ export class OrdersService {
       guestEmail: order.guestEmail ?? null,
       totalCents: order.totalCents,
       shippingCents: order.shippingCents,
+      taxCents: order.taxCents,
+      taxLines: order.taxLines as TaxLine[],
       discountCents: order.discountCents,
       couponCode: order.couponCode,
       status: order.status,

@@ -19,3 +19,21 @@ export const ShippingRatesJsonSchema = z.string().transform((value, context) => 
   try { return JSON.parse(value); }
   catch { context.addIssue({ code: z.ZodIssueCode.custom, message: 'SHIPPING_RATES_JSON must contain valid JSON.' }); return z.NEVER; }
 }).pipe(ShippingRatesSchema);
+
+export const provinces = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'] as const;
+const rule = z.strictObject({
+  code: z.enum(['GST', 'HST', 'PST', 'RST', 'QST']),
+  rateMilliPercent: z.number().int().positive().max(100000),
+  taxShipping: z.boolean(),
+});
+const provincialRules = z.array(rule).max(2).refine(rows => {
+  if (rows.length < 2) return true;
+  const codes = rows.map(row => row.code);
+  return new Set(codes).size === 2 && codes.includes('GST') && !codes.includes('HST');
+}, 'Use at most one federal and one provincial tax.');
+export const TaxRulesJsonSchema = z.string().transform((value, context) => {
+  try { return JSON.parse(value); }
+  catch { context.addIssue({ code: 'custom', message: 'TAX_RULES_JSON must contain valid JSON.' }); return z.NEVER; }
+}).pipe(z.record(z.enum(provinces), provincialRules));
+
+export type TaxLine = z.infer<typeof rule> & { amountCents: number };

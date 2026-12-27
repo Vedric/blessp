@@ -83,7 +83,7 @@ export class AnalyticsRepository {
     const items = await prisma.orderItem.findMany({
       where: { order: { paymentStatus: { in: ['paid', 'partially_refunded'] } } },
       select: {
-        order: { select: { totalCents: true, refundedCents: true, discountCents: true, shippingCents: true } },
+        order: { select: { totalCents: true, refundedCents: true, discountCents: true, shippingCents: true, taxCents: true } },
         productId: true,
         productName: true,
         quantity: true,
@@ -99,8 +99,8 @@ export class AnalyticsRepository {
     for (const item of items) {
       const key = item.productId ?? item.productName;
       const existing = productMap.get(key);
-      // Allocate order-wide discounts/refunds proportionally, excluding shipping.
-      const subtotal = item.order.totalCents - item.order.shippingCents + item.order.discountCents;
+      // Allocate order-wide discounts/refunds proportionally, excluding shipping and taxes.
+      const subtotal = item.order.totalCents - item.order.shippingCents - item.order.taxCents + item.order.discountCents;
       const discountedRatio = subtotal > 0 ? Math.max(0, 1 - item.order.discountCents / subtotal) : 0;
       const retainedRatio = item.order.totalCents > 0 ? 1 - item.order.refundedCents / item.order.totalCents : 0;
       const lineRevenue = Math.round(item.unitPriceCents * item.quantity * discountedRatio * retainedRatio);

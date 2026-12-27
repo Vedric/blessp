@@ -1,3 +1,4 @@
+import type { TaxLine } from '../../core/config/commerce.schema';
 import { notifyOrderUpdate } from '../orders/order.notifications';
 import { queuePush } from '../../core/push/push';
 import Stripe from 'stripe';
@@ -443,7 +444,8 @@ export class PaymentsService {
         orderId: order.id, orderNumber: order.orderNumber ?? order.id, customerEmail: email,
         customerName: `${address.firstName ?? ''} ${address.lastName ?? ''}`.trim(),
         items: order.items.map((i) => ({ name: i.productName, quantity: i.quantity, unitPriceCents: i.unitPriceCents, size: i.size ?? undefined, color: i.color ?? undefined })),
-        subtotalCents: order.totalCents - order.shippingCents + order.discountCents,
+        subtotalCents: order.totalCents - order.shippingCents - order.taxCents + order.discountCents,
+        taxLines: order.taxLines as TaxLine[],
         shippingCents: order.shippingCents, discountCents: order.discountCents, totalCents: order.totalCents,
         couponCode: order.couponCode, shippingAddress: { city: address.city, province: address.province, country: address.country, addressLine1: address.addressLine1, addressLine2: address.addressLine2, postalCode: address.postalCode },
       }), `order-confirmation-${order.id}`);

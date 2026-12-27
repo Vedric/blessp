@@ -17,6 +17,9 @@
     "providerTestsPassedInStaging": false,
     "backupRestorationTested": false,
     "monitoringAlertsReceived": false,
+    "domainAndSupportMailboxVerified": false,
+    "cardNetworksAndWalletsVerified": false,
+    "pushOptInAndLogoutVerifiedOnDevices": false,
     "physicalDeviceAndLoadTestsPassed": false
   }
 }
