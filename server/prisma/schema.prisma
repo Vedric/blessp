@@ -31,6 +31,7 @@ model User {
   wishlistItems       WishlistItem[]
   reviews             Review[]
   refreshTokens       RefreshToken[]
+  pushSubscriptions   PushSubscription[]
   passwordResetTokens PasswordResetToken[]
   loyaltyTransactions LoyaltyTransaction[]
   stripeCustomer      StripeCustomer?
@@ -174,6 +175,8 @@ model Order {
   paymentProvider String   @default("stripe") @map("payment_provider")
   paypalCaptureId String?  @unique @map("paypal_capture_id")
   paypalCaptureRequestedAt DateTime? @map("paypal_capture_requested_at")
+  carrier         String?
+  trackingNumber  String?  @map("tracking_number")
   shippingAddress Json?    @map("shipping_address")
   billingAddress  Json?    @map("billing_address")
   orderNumber     String?  @unique @map("order_number")
@@ -461,4 +464,32 @@ model EmailOutbox {
   createdAt DateTime @default(now()) @map("created_at")
   @@index([processedAt, availableAt])
   @@map("email_outbox")
+}
+
+model PushSubscription {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  familyId     String   @unique @map("family_id")
+  endpointHash String   @unique @map("endpoint_hash")
+  encrypted    String
+  locale       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries   PushDelivery[]
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+model PushDelivery {
+  id             String   @id @default(uuid())
+  subscriptionId String   @map("subscription_id")
+  event          String
+  availableAt    DateTime @default(now()) @map("available_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  attempts       Int      @default(0)
+  subscription   PushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, event])
+  @@index([availableAt])
+  @@map("push_deliveries")
 }

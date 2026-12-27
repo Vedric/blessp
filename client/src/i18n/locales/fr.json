@@ -924,7 +924,7 @@
       },
       "dataCollected": {
         "title": "2. Renseignements personnels recueillis",
-        "content": "Nous ne recueillons que les renseignements nécessaires au fonctionnement de la boutique et au service qui vous est offert. Selon votre utilisation du site, il peut s'agir de :\n\n• Renseignements de compte : vos nom et prénom, votre adresse courriel et un mot de passe haché de façon sécurisée (nous ne conservons jamais les mots de passe en clair).\n• Renseignements de commande : les articles achetés, vos adresses de livraison et de facturation et, le cas échéant, votre numéro de téléphone pour la livraison.\n• Commande sans compte : l'adresse courriel utilisée pour vous transmettre la confirmation de commande et le reçu.\n• Renseignements de paiement : les paiements sont traités par Stripe. Votre numéro de carte complet ne transite jamais par nos serveurs; nous ne conservons que des références non sensibles comme le type de carte, les quatre derniers chiffres et la date d'expiration.\n• Renseignements marketing : votre adresse courriel lorsque vous vous abonnez à l'infolettre, ainsi que vos préférences de notifications par courriel.\n• Contenus partagés : vos avis sur les produits, vos articles favoris et les messages envoyés par le formulaire de contact.\n• Renseignements de fidélité : les points accumulés et échangés lors de vos achats.\n• Renseignements de connexion : si vous vous connectez avec Google ou Apple, ce fournisseur nous transmet vos nom et adresse courriel; si vous activez la double authentification, nous conservons le secret nécessaire à la vérification de vos codes.\n• Renseignements techniques : les témoins et le stockage local décrits à la section 9."
+        "content": "Nous ne recueillons que les renseignements nécessaires au fonctionnement de la boutique et au service qui vous est offert. Selon votre utilisation du site, il peut s'agir de :\n\n• Renseignements de compte : vos nom et prénom, votre adresse courriel et un mot de passe haché de façon sécurisée (nous ne conservons jamais les mots de passe en clair).\n• Renseignements de commande : les articles achetés, vos adresses de livraison et de facturation et, le cas échéant, votre numéro de téléphone pour la livraison.\n• Commande sans compte : l'adresse courriel utilisée pour vous transmettre la confirmation de commande et le reçu.\n• Renseignements de paiement : les paiements sont traités par Stripe ou PayPal selon le mode choisi. Votre numéro de carte complet ne transite jamais par nos serveurs; nous ne conservons que des références non sensibles comme le type de carte, les quatre derniers chiffres et la date d'expiration.\n• Notifications sur cet appareil : avec votre accord, nous conservons un abonnement chiffré lié à votre session. Le service de votre navigateur relaie une alerte sans détails de commande. Vous pouvez la désactiver dans votre profil.\n• Renseignements marketing : votre adresse courriel lorsque vous vous abonnez à l'infolettre, ainsi que vos préférences de notifications par courriel.\n• Contenus partagés : vos avis sur les produits, vos articles favoris et les messages envoyés par le formulaire de contact.\n• Renseignements de fidélité : les points accumulés et échangés lors de vos achats.\n• Renseignements de connexion : si vous vous connectez avec Google ou Apple, ce fournisseur nous transmet vos nom et adresse courriel; si vous activez la double authentification, nous conservons le secret nécessaire à la vérification de vos codes.\n• Renseignements techniques : les témoins et le stockage local décrits à la section 9."
       },
       "purposes": {
         "title": "3. Utilisation de vos renseignements",
@@ -1079,7 +1079,23 @@
     "removeTitle": "Supprimer le moyen de paiement",
     "removeConfirm": "Êtes-vous sûr de vouloir supprimer cette carte ? Cette action ne peut pas être annulée."
   },
+  "push": {
+    "title": "Notifications sur cet appareil",
+    "description": "Recevez une alerte quand votre commande change. Les alertes s’arrêtent à la déconnexion.",
+    "error": "Impossible de mettre à jour les notifications. Réessayez.",
+    "unsupported": "Ce navigateur ne prend pas en charge les notifications. Sur iPhone, ouvrez le site depuis l’écran d’accueil.",
+    "denied": "Les notifications sont bloquées dans les réglages de votre navigateur.",
+    "enable": "Activer les notifications",
+    "disable": "Désactiver les notifications"
+  },
+  "shipment": {
+    "carrier": "Transporteur",
+    "number": "Numéro de suivi",
+    "instruction": "Si le colis a un suivi, renseignez les deux champs avant de le marquer comme expédié.",
+    "invalid": "Vérifiez le transporteur et le numéro de suivi. Utilisez des lettres, des chiffres ou des traits d’union pour le numéro."
+  },
   "emailPreferences": {
+    "loadFailed": "Impossible de charger vos préférences.",
     "title": "Préférences courriel",
     "subtitle": "Choisissez les notifications que vous souhaitez recevoir par courriel.",
     "backToProfile": "Profil",

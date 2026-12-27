@@ -1,3 +1,4 @@
+import { Shipment } from '@/components/common/Shipment';
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -135,6 +136,7 @@ export default function OrderDetailPage() {
             </span>
           </motion.div>
 
+          <Shipment order={order} />
           <motion.div className="mt-2 h-px w-12 bg-[#a07a52]" variants={fadeUp} />
 
           {/* Items */}

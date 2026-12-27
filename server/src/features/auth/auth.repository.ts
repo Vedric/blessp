@@ -1,3 +1,4 @@
+import { revokeSessions } from '../../core/security/revoke-sessions';
 import { transaction, lockResource } from '../../core/database/transaction';
 import { UnauthorizedError } from '../../core/errors/http.errors';
 import { enqueueEmail } from '../../core/email/outbox';
@@ -46,7 +47,7 @@ export class AuthRepository {
     if (!token) return;
     return transaction(async (tx) => {
       await lockResource(tx, `session:${token.userId}`);
-      return tx.refreshToken.deleteMany({ where: { familyId } });
+      return revokeSessions(tx, { familyId });
     });
   }
 
@@ -68,8 +69,9 @@ export class AuthRepository {
   }
 
   async deleteByUserId(userId: string) {
-    return prisma.refreshToken.deleteMany({
-      where: { userId },
+    return transaction(async tx => {
+      await lockResource(tx, 'session:' + userId);
+      return revokeSessions(tx, { userId });
     });
   }
 

@@ -85,6 +85,8 @@ export interface Order {
   billingAddress: ShippingAddress | null;
   totalCents: number;
   status: 'pending' | 'paid' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+  carrier: string | null;
+  trackingNumber: string | null;
   transactionKey: string | null;
   shippingAddress: ShippingAddress;
   items: OrderItem[];

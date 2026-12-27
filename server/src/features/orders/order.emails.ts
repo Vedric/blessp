@@ -20,6 +20,9 @@ interface OrderConfirmationData {
   couponCode: string | null;
   totalCents: number;
   shippingAddress: {
+    addressLine1?: string;
+    addressLine2?: string;
+    postalCode?: string;
     city: string;
     province?: string;
     country: string;
@@ -67,8 +70,11 @@ export function orderConfirmationPayload(data: OrderConfirmationData): EmailPayl
     : '';
 
   const locationParts = [
+    data.shippingAddress.addressLine1,
+    data.shippingAddress.addressLine2,
     data.shippingAddress.city,
     data.shippingAddress.province,
+    data.shippingAddress.postalCode,
     data.shippingAddress.country,
   ].filter(Boolean);
 

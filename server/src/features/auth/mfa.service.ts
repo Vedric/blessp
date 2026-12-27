@@ -1,3 +1,4 @@
+import { revokeSessions } from '../../core/security/revoke-sessions';
 import crypto from 'crypto';
 import { transaction, lockResource } from '../../core/database/transaction';
 import { encryptSecret, decryptSecret } from '../../core/security/secrets';
@@ -176,7 +177,7 @@ export class MfaService {
       const result = await tx.mfaSetup.updateMany({ where: { userId, enabled: false, secret: setup.secret }, data: { enabled: true, refusedAt: null, secret: encryptSecret(decryptSecret(setup.secret)), backupCodes: hashedCodes } });
       if (result.count !== 1) throw new ValidationError('Setup changed. Please start again.');
       await tx.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
-      await tx.refreshToken.deleteMany({ where: { userId } });
+      await revokeSessions(tx, { userId });
     });
 
     logger.info({ userId, backupCodeCount: plainCodes.length }, 'MFA enabled with backup codes');
@@ -279,7 +280,7 @@ export class MfaService {
       const removed = await tx.mfaSetup.deleteMany({ where: { userId, enabled: true, secret: setup.secret } });
       if (removed.count !== 1) throw new UnauthorizedError('Factor changed. Please retry.');
       await tx.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
-      await tx.refreshToken.deleteMany({ where: { userId } });
+      await revokeSessions(tx, { userId });
     });
     logger.info({ userId, via: totpOk ? 'totp' : 'backup' }, 'MFA disabled');
   }

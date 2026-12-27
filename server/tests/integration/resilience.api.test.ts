@@ -78,7 +78,12 @@ it('parallel signed payment and out-of-order refund events preserve one payment 
   const latest = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
   expect(latest.refundedCents).toBe(7500); expect(latest.paymentStatus).toBe('partially_refunded');
   expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).loyaltyPoints).toBe(25);
-  expect(await prisma.emailOutbox.count()).toBe(1);
+  const messages = await prisma.emailOutbox.findMany();
+  expect(messages.filter(m => m.id === 'order-confirmation-' + order.id)).toHaveLength(1);
+  const refunds = messages.filter(m => m.id.startsWith('order:' + order.id + ':refund:'));
+  expect(refunds).toHaveLength(await prisma.orderStatusHistory.count({ where: { orderId: order.id, note: { contains: 'partially_refunded' } } }));
+  expect(refunds.filter(m => m.id.endsWith(':7500'))).toHaveLength(1);
+  expect(messages).toHaveLength(1 + refunds.length);
   expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(19);
 });
 

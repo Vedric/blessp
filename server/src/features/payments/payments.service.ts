@@ -1,3 +1,5 @@
+import { notifyOrderUpdate } from '../orders/order.notifications';
+import { queuePush } from '../../core/push/push';
 import Stripe from 'stripe';
 import { SpanStatusCode } from '@opentelemetry/api';
 import { Env } from '../../core/config/env';
@@ -430,10 +432,12 @@ export class PaymentsService {
         if (!removed.count) await tx.cartItem.updateMany({ where: { ...where, quantity: { gt: item.quantity } }, data: { quantity: { decrement: item.quantity } } });
       }
     }
+    if (refund > order.refundedCents) await notifyOrderUpdate(tx, { ...order, refundedCents: refund }, 'refund');
     if (firstPayment) {
+      await queuePush(tx, order.userId, 'paid:' + order.id);
       const user = order.userId ? await tx.user.findUnique({ where: { id: order.userId } }) : null;
       const address = order.shippingAddress as Record<string, string>;
-      const email = order.guestEmail ?? user?.email;
+      const email = order.guestEmail ?? (user?.emailVerifiedAt && !user.deletedAt ? user.email : null);
       if (email) await enqueueEmail(tx, orderConfirmationPayload({
         locale: order.locale === 'fr' ? 'fr' : 'en',
         orderId: order.id, orderNumber: order.orderNumber ?? order.id, customerEmail: email,
@@ -441,7 +445,7 @@ export class PaymentsService {
         items: order.items.map((i) => ({ name: i.productName, quantity: i.quantity, unitPriceCents: i.unitPriceCents, size: i.size ?? undefined, color: i.color ?? undefined })),
         subtotalCents: order.totalCents - order.shippingCents + order.discountCents,
         shippingCents: order.shippingCents, discountCents: order.discountCents, totalCents: order.totalCents,
-        couponCode: order.couponCode, shippingAddress: { city: address.city, province: address.province, country: address.country },
+        couponCode: order.couponCode, shippingAddress: { city: address.city, province: address.province, country: address.country, addressLine1: address.addressLine1, addressLine2: address.addressLine2, postalCode: address.postalCode },
       }), `order-confirmation-${order.id}`);
     }
   }

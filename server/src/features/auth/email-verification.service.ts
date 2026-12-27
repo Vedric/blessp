@@ -1,3 +1,4 @@
+import { revokeSessions } from '../../core/security/revoke-sessions';
 import crypto from 'node:crypto';
 import { prisma } from '../../core/database/client';
 import { transaction, lockResource } from '../../core/database/transaction';
@@ -32,7 +33,7 @@ export class EmailVerificationService {
       const user = await tx.user.findUniqueOrThrow({ where: { id: verification.userId, deletedAt: null } });
       const locale = verification.locale === 'fr' ? 'fr' : 'en';
       await tx.user.update({ where: { id: user.id }, data: { email: verification.email, emailVerifiedAt: new Date(), sessionVersion: { increment: 1 } } });
-      await tx.refreshToken.deleteMany({ where: { userId: user.id } });
+      await revokeSessions(tx, { userId: user.id });
       if (user.email !== verification.email) {
         await enqueueEmail(tx, emailChangedPayload({ email: user.email, locale }));
       } else if (!user.emailVerifiedAt) {

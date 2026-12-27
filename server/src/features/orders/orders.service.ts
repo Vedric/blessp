@@ -1,3 +1,4 @@
+import { notifyOrderUpdate } from './order.notifications';
 import crypto from 'node:crypto';
 import { quoteShipping } from '../commerce/commerce.service';
 import { Prisma, type Order, type OrderItem } from '@prisma/client';
@@ -169,7 +170,7 @@ export class OrdersService {
     };
   }
 
-  async updateOrderStatus(orderId: string, status: string, note?: string): Promise<OrderResponse> {
+  async updateOrderStatus(orderId: string, status: string, note?: string, shipment?: { carrier: string; trackingNumber: string }): Promise<OrderResponse> {
     if (['paid', 'refunded', 'pending'].includes(status)) throw new ValidationError('Payment states can only be changed by verified payment events.');
     const updated = await transaction(async (tx) => {
       await lockResource(tx, `order:${orderId}`);
@@ -183,7 +184,9 @@ export class OrdersService {
         throw new ValidationError('Only paid orders can enter fulfillment.');
       }
       await tx.orderStatusHistory.create({ data: { orderId, status, note } });
-      return tx.order.update({ where: { id: orderId }, data: { status }, include: { items: true } });
+      const result = await tx.order.update({ where: { id: orderId }, data: { status, ...shipment }, include: { items: true } });
+      if (status === 'shipped' || status === 'delivered') await notifyOrderUpdate(tx, result, status);
+      return result;
     });
     return this.toOrderResponse(updated);
   }
@@ -217,6 +220,8 @@ export class OrdersService {
     refundedCents?: number;
     expiresAt?: Date | null;
     transactionKey: string | null;
+    carrier?: string | null;
+    trackingNumber?: string | null;
     shippingAddress: unknown;
     billingAddress?: unknown;
     items: Array<{
@@ -247,6 +252,8 @@ export class OrdersService {
       refundedCents: order.refundedCents ?? 0,
       expiresAt: order.expiresAt ?? null,
       transactionKey: order.transactionKey,
+      carrier: order.carrier ?? null,
+      trackingNumber: order.trackingNumber ?? null,
       shippingAddress: order.shippingAddress as Record<string, unknown> | null,
       billingAddress: (order.billingAddress ?? null) as Record<string, unknown> | null,
       items: order.items.map((item): OrderItemResponse => ({

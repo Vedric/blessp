@@ -1,3 +1,5 @@
+import { revokeSessions } from './security/revoke-sessions';
+import { drainPushQueue, purgeExpiredDevices } from './push/push';
 import { encryptSecret } from './security/secrets';
 import { emailOutboxPending, emailOutboxOldestSeconds } from './observability/metrics';
 import { prisma } from './database/client';
@@ -14,7 +16,7 @@ export async function purgeDeletedAccounts(): Promise<void> {
     await lockResource(tx, `session:${user.id}`);
     await tx.emailVerificationToken.deleteMany({ where: { userId: user.id } });
     await tx.passwordResetToken.deleteMany({ where: { userId: user.id } });
-    await tx.refreshToken.deleteMany({ where: { userId: user.id } });
+    await revokeSessions(tx, { userId: user.id });
     await tx.session.deleteMany({ where: { userId: user.id } });
     await tx.oAuthAccount.deleteMany({ where: { userId: user.id } });
     await tx.mfaSetup.deleteMany({ where: { userId: user.id } });
@@ -35,6 +37,7 @@ export async function purgeDeletedAccounts(): Promise<void> {
 }
 
 export function startMaintenance(): () => Promise<void> {
+  let nextPurge = 0;
   let running: Promise<void> | null = null;
   const payments = new PaymentsService(new OrdersRepository());
   const tick = () => {
@@ -49,6 +52,11 @@ export function startMaintenance(): () => Promise<void> {
       emailOutboxOldestSeconds.set(pending._min.createdAt ? (Date.now() - pending._min.createdAt.getTime()) / 1000 : 0);
       await payments.expireReservations();
       await purgeDeletedAccounts();
+      await drainPushQueue();
+      if (Date.now() >= nextPurge) {
+        await purgeExpiredDevices();
+        nextPurge = Date.now() + 3600000;
+      }
     })().catch(() => logger.error('Maintenance failed; retry scheduled')).finally(() => { running = null; });
   };
   const timer = setInterval(tick, 10000);

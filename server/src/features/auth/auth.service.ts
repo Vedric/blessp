@@ -1,3 +1,4 @@
+import { revokeSessions } from '../../core/security/revoke-sessions';
 import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 import { transaction, lockResource } from '../../core/database/transaction';
@@ -197,7 +198,7 @@ export class AuthService {
         where: { id: stored.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() },
       });
       if (claimed.count !== 1) {
-        await tx.refreshToken.deleteMany({ where: { familyId: stored.familyId } });
+        await revokeSessions(tx, { familyId: stored.familyId });
         return null;
       }
       const user = await tx.user.findUnique({ where: { id: stored.userId, deletedAt: null } });
@@ -263,7 +264,7 @@ export class AuthService {
       if (consumed.count !== 1) throw new UnauthorizedError('Invalid or expired reset token.');
       await tx.user.update({ where: { id: resetToken.userId, deletedAt: null }, data: { passwordHash, sessionVersion: { increment: 1 } } });
       await tx.passwordResetToken.deleteMany({ where: { userId: resetToken.userId } });
-      await tx.refreshToken.deleteMany({ where: { userId: resetToken.userId } });
+      await revokeSessions(tx, { userId: resetToken.userId });
     });
   }
 

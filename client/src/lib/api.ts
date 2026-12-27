@@ -157,7 +157,7 @@ async function request<T>(
   let res = await fetch(`${BASE_URL}${path}`, fetchOptions);
 
   // Automatic token refresh on 401
-  if (res.status === 401 && (!isAuthPath(path) || path === '/auth/me')) {
+  if (res.status === 401 && (!isAuthPath(path) || path === '/auth/me' || path === '/auth/push')) {
     options.signal?.throwIfAborted();
     const refreshed = await refreshSession();
     options.signal?.throwIfAborted();
@@ -224,7 +224,7 @@ async function requestRaw<T>(
 
   let res = await fetch(`${BASE_URL}${path}`, fetchOptions);
 
-  if (res.status === 401 && (!isAuthPath(path) || path === '/auth/me')) {
+  if (res.status === 401 && (!isAuthPath(path) || path === '/auth/me' || path === '/auth/push')) {
     options.signal?.throwIfAborted();
     const refreshed = await refreshSession();
     options.signal?.throwIfAborted();

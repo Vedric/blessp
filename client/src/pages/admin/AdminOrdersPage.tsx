@@ -1,3 +1,4 @@
+import { Shipment } from '@/components/common/Shipment';
 import { Pagination } from '@/components/common/Pagination';
 import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,6 +44,9 @@ export default function AdminOrdersPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [statusFilter, setStatusFilter] = useState('all');
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+  const [carrier, setCarrier] = useState('');
+  const [trackingNumber, setTrackingNumber] = useState('');
+  const [updating, setUpdating] = useState(false);
   const [refundOrder, setRefundOrder] = useState<Order | null>(null);
 
   const fetchOrders = useCallback(async (background = false) => {
@@ -70,16 +74,26 @@ export default function AdminOrdersPage() {
   }, [fetchOrders]);
 
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
+    if (updating) return;
+    const shipment = newStatus === 'shipped' && (carrier.trim() || trackingNumber.trim())
+      ? { carrier: carrier.trim(), trackingNumber: trackingNumber.trim() } : undefined;
+    if (shipment && (!/^[\p{L}\d .'-]{2,60}$/u.test(shipment.carrier) || !/^[A-Za-z0-9-]{4,64}$/.test(shipment.trackingNumber))) {
+      toast.error(t('shipment.invalid'));
+      return;
+    }
+    setUpdating(true);
     try {
-      if (newStatus === 'cancelled') await api.post('/payments/cancel', { orderId });
-      else await api.patch(`/orders/${orderId}/status`, { status: newStatus });
-      setOrders((prev) =>
-        prev.map((o) =>
-          o.id === orderId ? { ...o, status: newStatus as Order['status'] } : o,
-        ),
-      );
+      if (newStatus === 'cancelled') {
+        await api.post('/payments/cancel', { orderId });
+        await fetchOrders(true);
+      } else {
+        const updated = await api.patch<Order>(`/orders/${orderId}/status`, { status: newStatus, shipment });
+        setOrders(previous => previous.map(order => order.id === orderId ? updated : order));
+      }
     } catch (error) {
       toast.error((error as { message?: string }).message ?? 'Unable to update the order.');
+    } finally {
+      setUpdating(false);
     }
   };
 
@@ -160,9 +174,11 @@ export default function AdminOrdersPage() {
                     className="border border-neutral-100"
                   >
                     <button
-                      onClick={() =>
-                        setExpandedOrder(isExpanded ? null : order.id)
-                      }
+                      onClick={() => {
+                        setCarrier('');
+                        setTrackingNumber('');
+                        setExpandedOrder(isExpanded ? null : order.id);
+                      }}
                       className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 p-5 text-left transition-colors hover:bg-neutral-50"
                     >
                       <span className="min-w-0 break-all font-mono text-sm font-medium text-neutral-900">
@@ -232,13 +248,27 @@ export default function AdminOrdersPage() {
                         </div>
 
                         <p className="mt-4 text-sm">{t(`orders.paymentStatus.${order.paymentStatus}`)} · {t('orders.refundedAmount', { defaultValue: 'Refunded' })}: {formatPrice(order.refundedCents)}</p>
-                        {/* Update status */}
+                        <Shipment order={order} />
+                        {order.status === 'processing' && (
+                          <fieldset className="mt-5 min-w-0 space-y-3">
+                            <legend className="text-sm text-neutral-700">{t('shipment.instruction')}</legend>
+                            <label className="block text-sm">{t('shipment.carrier')}
+                              <input className="mt-1 block min-h-11 w-full border p-2" maxLength={60}
+                                value={carrier} onChange={event => setCarrier(event.target.value)} />
+                            </label>
+                            <label className="block text-sm">{t('shipment.number')}
+                              <input className="mt-1 block min-h-11 w-full border p-2" maxLength={64}
+                                value={trackingNumber} onChange={event => setTrackingNumber(event.target.value)} />
+                            </label>
+                          </fieldset>
+                        )}
                         <div className="mt-4 flex flex-wrap items-center gap-3">
                           <span className="text-xs font-medium tracking-widest text-neutral-500 uppercase">
                             {t('admin.orders.updateStatus')}
                           </span>
                           <select
                             aria-label={t('admin.orders.updateStatus')}
+                            disabled={updating}
                             value={order.status}
                             onChange={(e) =>
                               updateOrderStatus(order.id, e.target.value)

@@ -134,9 +134,19 @@ test('admin fulfills an order through each allowed status and persists history',
   await login(page, user.email); await page.goto('/admin/orders'); await page.getByRole('button', { name: new RegExp(order.orderNumber) }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   const select = page.getByRole('combobox', { name: /update status/i });
-  for (const status of ['confirmed', 'processing', 'shipped', 'delivered']) { await select.selectOption(status); await expect(select).toHaveValue(status); await expect.poll(async () => (await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(status); }
+  for (const status of ['confirmed', 'processing', 'shipped', 'delivered']) {
+    if (status === 'shipped') {
+      await page.getByLabel('Carrier', { exact: true }).fill('Canada Post');
+      await page.getByLabel('Tracking number', { exact: true }).fill('ABC-1234567');
+    }
+    await select.selectOption(status);
+    await expect(select).toHaveValue(status);
+    await expect.poll(async () => (await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(status);
+  }
   const history = await db.orderStatusHistory.findMany({ where: { orderId: order.id }, orderBy: { createdAt: 'asc' } }); expect(history.map((h: any) => h.status)).toEqual(['confirmed', 'processing', 'shipped', 'delivered']);
   await page.goto(`/profile/orders/${order.id}`); await expect(page.locator('[aria-current=step]')).toContainText('Delivered');
+  await expect(page.getByText('ABC-1234567')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
 
 test('search ignores stale network responses and offers retry on failure', async ({ page }) => {
@@ -253,4 +263,93 @@ test('shop combines filters, handles empty price ranges, sorts and converts curr
   await page.getByRole('button', { name: 'Remove filter: Size M', exact: true }).click(); await page.getByRole('button', { name: 'Remove filter: Black', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Black', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('main').getByRole('link', { name: /Ocean Blue Hoodie/ })).toBeVisible();
+});
+
+test('push needs explicit consent and can be disabled on the same device', async ({ page }) => {
+  const user = await member();
+  const subscription = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/' + crypto.randomUUID(),
+    keys: { p256dh: require('../../../server/node_modules/web-push').generateVAPIDKeys().publicKey, auth: crypto.randomBytes(16).toString('base64url') },
+  };
+  await page.addInitScript(data => {
+    const permissionKey = 'test-notification-requests';
+    const device = () => ({
+      endpoint: data.endpoint,
+      toJSON: () => data,
+      unsubscribe() { sessionStorage.removeItem('test-device'); return Promise.resolve(true); },
+    });
+    const registration = { pushManager: {
+      getSubscription: async () => sessionStorage.getItem('test-device') ? device() : null,
+      subscribe: async () => { sessionStorage.setItem('test-device', '1'); return device(); },
+    } };
+    Object.defineProperty(window, 'Notification', { configurable: true, value: {
+      permission: 'default',
+      requestPermission: async () => {
+        sessionStorage.setItem(permissionKey, String(Number(sessionStorage.getItem(permissionKey)) + 1));
+        return 'granted';
+      },
+    } });
+    if (!('PushManager' in window)) Object.defineProperty(window, 'PushManager', { value: {} });
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {
+      getRegistration: async () => registration, register: async () => registration, ready: Promise.resolve(registration),
+    } });
+  }, subscription);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await login(page, user.email);
+  await page.goto('/profile/email-preferences');
+  const enable = page.getByRole('button', { name: 'Enable notifications' });
+  await expect(enable).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('test-notification-requests'))).toBeNull();
+  await enable.click();
+  const disable = page.getByRole('button', { name: 'Disable notifications' });
+  await expect(disable).toBeVisible();
+  expect(await db.pushSubscription.count({ where: { userId: user.id } })).toBe(1);
+  await page.reload();
+  await expect(disable).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('test-notification-requests'))).toBe('1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await disable.click();
+  await expect(enable).toBeVisible();
+  expect(await db.pushSubscription.count({ where: { userId: user.id } })).toBe(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('test-device'))).toBeNull();
+});
+
+test('unavailable preferences cannot overwrite the customer choices', async ({ page }) => {
+  const user = await member();
+  await login(page, user.email);
+  await page.route('**/users/email-preferences', route => route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } }));
+  await page.goto('/profile/email-preferences');
+  await expect(page.getByRole('alert')).toContainText('Could not load preferences');
+  await expect(page.getByRole('switch').first()).toBeDisabled();
+  await page.unroute('**/users/email-preferences');
+  await page.getByRole('alert').getByRole('button').click();
+  await expect(page.getByRole('switch').first()).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('install icons match the manifest and the real service worker activates without a permission prompt', async ({ page }) => {
+  await page.goto('/shop');
+  const response = await page.request.get('/push-sw.js');
+  expect(response.headers()['cache-control']).toContain('no-cache');
+  expect(response.headers()['content-type']).toContain('javascript');
+  const icons = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!;
+    const manifest = await (await fetch(link.href)).json();
+    return Promise.all(manifest.icons.map(async (icon: { src: string; sizes: string }) => {
+      const image = new Image();
+      image.src = icon.src;
+      await image.decode();
+      return { declared: icon.sizes, actual: image.naturalWidth + 'x' + image.naturalHeight };
+    }));
+  });
+  expect(icons).toEqual(['192x192', '512x512'].map(size => ({ declared: size, actual: size })));
+  const active = await page.evaluate(async () => {
+    const permission = window.Notification?.permission;
+    const registration = await navigator.serviceWorker.register('/push-sw.js');
+    try {
+      const worker = (await navigator.serviceWorker.ready).active!;
+      return { script: new URL(worker.scriptURL).pathname, unchanged: window.Notification?.permission === permission };
+    } finally { await registration.unregister(); }
+  });
+  expect(active).toEqual({ script: '/push-sw.js', unchanged: true });
 });
