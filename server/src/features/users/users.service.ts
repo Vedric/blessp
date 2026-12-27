@@ -1,3 +1,4 @@
+import { revokeSessions } from '../../core/security/revoke-sessions';
 import { EmailVerificationService } from '../auth/email-verification.service';
 import { prisma } from '../../core/database/client';
 import { transaction, lockResource } from '../../core/database/transaction';
@@ -81,7 +82,7 @@ export class UsersService {
     await transaction(async (tx) => {
       await lockResource(tx, `session:${userId}`);
       await tx.user.update({ where: { id: userId, sessionVersion: user.sessionVersion, deletedAt: null }, data: { passwordHash: newHash, sessionVersion: { increment: 1 } } });
-      await tx.refreshToken.deleteMany({ where: { userId } });
+      await revokeSessions(tx, { userId });
       await tx.passwordResetToken.deleteMany({ where: { userId } });
     });
   }

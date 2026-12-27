@@ -109,7 +109,7 @@ export function createApp(): express.Application {
   const publicPath = process.env.STATIC_DIR ?? path.join(__dirname, '..', 'public');
   app.use(storefrontRouter(publicPath));
   app.use('/assets', express.static(path.join(publicPath, 'assets'), { immutable: true, maxAge: '1y' }));
-  app.use(express.static(publicPath, { maxAge: '1h', setHeaders: (res, file) => { if (file.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
+  app.use(express.static(publicPath, { maxAge: '1h', setHeaders: (res, file) => { if (file.endsWith('index.html') || file.endsWith('push-sw.js')) res.setHeader('Cache-Control', 'no-cache'); } }));
 
   app.use((_req, res) => { res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Resource not found.' } }); });
 

@@ -9,3 +9,11 @@ sharp(path.join(directory, 'blessp_story.jpeg'))
   .toFile(path.join(directory, 'blessp_story-cover.webp'))
   .then(info => process.stdout.write(`${JSON.stringify(info)}\n`))
   .catch(error => { console.error(error); process.exitCode = 1; });
+
+for (const size of [192, 512]) {
+  sharp(path.join(directory, 'logo-blessp.jpg'))
+    .resize(size, size)
+    .png({ compressionLevel: 9 })
+    .toFile(path.join(directory, 'app-' + size + '.png'))
+    .catch(error => { console.error(error); process.exitCode = 1; });
+}

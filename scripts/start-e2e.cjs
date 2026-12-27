@@ -14,6 +14,11 @@ for (const args of [['node_modules/prisma/build/index.js', 'migrate', 'deploy'],
 process.env.STATIC_DIR = path.join(root, 'client/dist');
 // The E2E process deliberately runs no outbound mail worker. Browser tests can
 // confirm synthetic email links by reading their own isolated outbox rows.
+// Ephemeral browser subscriptions only. This server runs no delivery workers.
+const vapid = require('../server/node_modules/web-push').generateVAPIDKeys();
+process.env.WEB_PUSH_SUBJECT = 'mailto:test@example.invalid';
+process.env.WEB_PUSH_PUBLIC_KEY = vapid.publicKey;
+process.env.WEB_PUSH_PRIVATE_KEY = vapid.privateKey;
 const { createApp } = require('../server/dist/app');
 const { prisma } = require('../server/dist/core/database/client');
 const app = require('../server/node_modules/express')();

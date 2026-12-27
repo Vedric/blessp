@@ -1,3 +1,4 @@
+import { pushRouter } from './push.router';
 import { Router } from 'express';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -29,6 +30,7 @@ router.post('/forgot-password', authRateLimiter, authController.forgotPassword);
 router.post('/reset-password', authRateLimiter, authController.resetPassword);
 router.post('/verify-email', authRateLimiter, authController.verifyEmail);
 router.post('/resend-verification', authRateLimiter, authController.resendVerification);
+router.use('/push', pushRouter);
 router.get('/me', authenticate, authController.me);
 
 // OAuth endpoints

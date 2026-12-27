@@ -34,7 +34,13 @@ export const UpdateOrderStatusSchema = z.object({
     error: 'A valid order status is required.',
   }),
   note: z.string().max(500).trim().optional(),
-}).strict();
+  shipment: z.strictObject({
+    carrier: z.string().trim().min(2).max(60).regex(/^[\p{L}\d .'-]+$/u),
+    trackingNumber: z.string().trim().min(4).max(64).regex(/^[A-Za-z0-9-]+$/),
+  }).optional(),
+}).strict().refine(data => !data.shipment || data.status === 'shipped', {
+  path: ['shipment'], message: 'Tracking details are only accepted at dispatch.',
+});
 
 export const OrderParamsSchema = z.object({
   id: z.string().uuid('A valid order ID is required.'),

@@ -1,3 +1,4 @@
+import { PushPreferences } from './PushPreferences';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -57,6 +58,7 @@ export default function EmailPreferencesPage() {
 
   const [preferences, setPreferences] = useState<EmailPreferences>(defaultPreferences);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const [savedPrefs, setSavedPrefs] = useState<EmailPreferences>(defaultPreferences);
@@ -70,7 +72,7 @@ export default function EmailPreferencesPage() {
         setPreferences(data);
         setSavedPrefs(data);
       } catch {
-        // Use defaults if endpoint not available
+        setLoadFailed(true);
       } finally {
         setIsLoading(false);
       }
@@ -167,6 +169,10 @@ export default function EmailPreferencesPage() {
             {t('emailPreferences.subtitle')}
           </p>
 
+          {loadFailed && <p role="alert" className="mt-4 text-sm text-red-800">
+            {t('emailPreferences.loadFailed')}{' '}
+            <button type="button" className="min-h-11 underline" onClick={() => window.location.reload()}>{t('common.retry')}</button>
+          </p>}
           {error && (
             <div className="mt-6 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               {error}
@@ -206,7 +212,7 @@ export default function EmailPreferencesPage() {
                   label={item.title}
                   enabled={preferences[item.key]}
                   onChange={(val) => handleToggle(item.key, val)}
-                  disabled={isSaving}
+                  disabled={loadFailed || isSaving}
                 />
               </div>
             ))}
@@ -215,13 +221,14 @@ export default function EmailPreferencesPage() {
           <div className="mt-8">
             <button
               onClick={handleSave}
-              disabled={isSaving || !hasChanges}
+              disabled={loadFailed || isSaving || !hasChanges}
               className="flex items-center gap-2 bg-neutral-900 px-8 py-3 text-xs font-medium tracking-widest text-white uppercase transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSaving && <Loader2 className="h-3 w-3 animate-spin" />}
               {t('emailPreferences.save')}
             </button>
           </div>
+          <PushPreferences />
         </motion.div>
       </div>
     </div>

@@ -50,6 +50,18 @@ describe('Production environment fails closed', () => {
   it.each(['MFA_ENCRYPTION_KEY', 'METRICS_TOKEN', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'EMAIL_FROM', 'CLIENT_URL', 'CORS_ALLOWED_ORIGINS', 'RESEND_API_KEY', 'SUPPORT_EMAIL', 'SHIPPING_RATES_JSON'])('rejects missing %s', (name) => {
     production(); delete process.env[name]; expect(load).toThrow('Configuration rejected');
   });
+  it('rejects partial or mismatched push keys without exposing them', () => {
+    production();
+    const webPush = require('web-push');
+    const keys = webPush.generateVAPIDKeys();
+    process.env.WEB_PUSH_PUBLIC_KEY = keys.publicKey;
+    expect(load).toThrow('Web Push requires');
+    process.env.WEB_PUSH_SUBJECT = 'mailto:local@example.invalid';
+    process.env.WEB_PUSH_PRIVATE_KEY = webPush.generateVAPIDKeys().privateKey;
+    expect(load).toThrow('Web Push requires');
+    process.env.WEB_PUSH_PRIVATE_KEY = keys.privateKey;
+    expect(load().WEB_PUSH_PUBLIC_KEY).toBe(keys.publicKey);
+  });
   it('accepts Postmark as the alternative transport', () => { production(); delete process.env.RESEND_API_KEY; process.env.POSTMARK_API_KEY = 'synthetic'; expect(load().POSTMARK_API_KEY).toBe('synthetic'); });
   it.each([{ CLIENT_URL: 'http://shop.example.com' }, { MFA_ENCRYPTION_KEY: 'too-short' }, { JWT_ACCESS_EXPIRY: '0' }, { PORT: '-1' }, { DATABASE_URL: '' }])('rejects invalid configuration %j', (invalid) => {
     production(); Object.assign(process.env, invalid); expect(load).toThrow('Configuration rejected');

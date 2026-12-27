@@ -1,4 +1,4 @@
-jest.mock('@core/database/client', () => { const client: any = { user: { update: jest.fn() }, refreshToken: { deleteMany: jest.fn() }, passwordResetToken: { deleteMany: jest.fn() }, $queryRaw: jest.fn() }; client.$transaction = jest.fn((callback: any) => callback(client)); return { prisma: client }; });
+jest.mock('@core/database/client', () => { const client: any = { user: { update: jest.fn() }, refreshToken: { deleteMany: jest.fn() }, pushSubscription: { deleteMany: jest.fn() }, passwordResetToken: { deleteMany: jest.fn() }, $queryRaw: jest.fn() }; client.$transaction = jest.fn((callback: any) => callback(client)); return { prisma: client }; });
 jest.mock('@features/auth/email-verification.service', () => ({ EmailVerificationService: jest.fn().mockImplementation(() => ({ request: jest.fn().mockResolvedValue(undefined) })) }));
 import { prisma } from '@core/database/client';
 jest.mock('@core/observability/logger', () => ({

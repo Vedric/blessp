@@ -1,3 +1,4 @@
+import { createECDH } from 'node:crypto';
 import 'dotenv/config';
 import { z } from 'zod';
 import { ShippingRatesJsonSchema } from './commerce.schema';
@@ -21,6 +22,9 @@ const EnvSchema = z.object({
 
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
   STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+  WEB_PUSH_PUBLIC_KEY: z.string().trim().transform(value => value || undefined).optional(),
+  WEB_PUSH_PRIVATE_KEY: z.string().trim().transform(value => value || undefined).optional(),
+  WEB_PUSH_SUBJECT: z.string().trim().transform(value => value || undefined).optional(),
   PAYPAL_CLIENT_ID: z.string().trim().transform(value => value || undefined).optional(),
   PAYPAL_CLIENT_SECRET: z.string().trim().transform(value => value || undefined).optional(),
   PAYPAL_WEBHOOK_ID: z.string().trim().transform(value => value || undefined).optional(),
@@ -60,6 +64,18 @@ function loadEnv(): EnvConfig {
     // eslint-disable-next-line no-console
     console.error('Invalid environment configuration:', JSON.stringify(formatted, null, 2));
     process.exit(1);
+  }
+
+  const { WEB_PUSH_PUBLIC_KEY: publicKey, WEB_PUSH_PRIVATE_KEY: privateKey, WEB_PUSH_SUBJECT: subject } = parsed.data;
+  if (publicKey || privateKey || subject) {
+    try {
+      if (!publicKey || !privateKey || !subject || !/^mailto:[^@\s]+@[^@\s]+\.[^@\s]+$/.test(subject)) throw new Error();
+      const keys = createECDH('prime256v1');
+      keys.setPrivateKey(Buffer.from(privateKey, 'base64url'));
+      if (keys.getPublicKey().toString('base64url') !== publicKey || !/^[\w-]{43}$/.test(privateKey)) throw new Error();
+    } catch {
+      throw new Error('Web Push requires matching VAPID keys and a mailto contact.');
+    }
   }
 
   const paypal = [parsed.data.PAYPAL_CLIENT_ID, parsed.data.PAYPAL_CLIENT_SECRET, parsed.data.PAYPAL_WEBHOOK_ID];

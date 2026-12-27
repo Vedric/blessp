@@ -2,7 +2,7 @@
 
 ## État commercial connu
 
-Le propriétaire indique que l’entreprise est au Canada et qu’aucun domaine, hébergement, compte Stripe ou compte d’envoi d’emails n’est encore prêt. La province, les marchés livrés, la devise commerciale et les conditions de retour restent à confirmer. Les montants du dépôt sont des exemples, pas des décisions approuvées.
+La boutique est prévue à Montréal, au Québec. Le lancement vise uniquement le Canada avec paiement en CAD. Les montants de démonstration restent à valider. Le domaine, les comptes prestataires, le stock vendable et les conditions de retour restent à préparer.
 
 ## Migration et configuration
 
@@ -10,7 +10,7 @@ Déployer les migrations dans l’ordre sur une base préalablement sauvegardée
 
 - `SUPPORT_EMAIL` : boîte réelle de réception des notifications contact, obligatoire en production. Le domaine et les boîtes publiées dans les pages du site doivent exister.
 - `SHIPPING_RATES_JSON` : tableau non vide de pays uniques, codes à deux lettres majuscules, frais et seuils en centimes CAD. Exemple purement technique : `[{"country":"CA","feeCents":750,"freeThresholdCents":10000}]`. `freeThresholdCents: null` signifie aucune gratuité ; `feeCents: 0` signifie livraison gratuite. Le seuil est évalué après réduction.
-- La production refuse de démarrer si ces paramètres sont absents ou invalides. Les pays de démonstration CA/US/GB/FR et les montants 995/10000 servent uniquement au développement/test.
+- La production refuse de démarrer si ces paramètres sont absents ou invalides. La démonstration utilise uniquement le Canada. Les montants 995 et 10000 servent aux essais.
 
 `GET /api/v1/commerce/config` expose seulement devise et règles de livraison, sans cache. Le checkout affiche les tarifs selon le pays, bloque la préparation d’une nouvelle commande si la configuration ne peut pas être chargée et permet une nouvelle tentative. Le serveur recalcule le montant et refuse les pays absents avant toute réservation. Un rejeu idempotent d’une commande existante conserve son tarif enregistré.
 
@@ -25,6 +25,17 @@ La page `/admin/contact`, réservée aux administrateurs, recherche nom/email/ob
 L’anonymisation d’un compte supprime aussi les notifications de ses messages contact encore conservées dans l’outbox. Les copies déjà livrées à une messagerie externe relèvent de la procédure de conservation/suppression du support.
 
 La confirmation de commande est générée en français ou anglais selon la langue persistée à la création. Les emails de vérification et récupération restent en anglais. La réception et le rendu Gmail/Outlook doivent être testés avec un vrai fournisseur en préproduction.
+
+## Expédition et notifications
+
+1. Sauvegarder la base puis appliquer `20261227000000_order_tracking_push` avant la nouvelle version. Vérifier la file email et la maintenance. Le client et le serveur doivent être servis sous la même origine HTTPS.
+2. Dans la commande en préparation, renseigner ensemble le transporteur et le numéro de suivi, ou laisser les deux vides. Vérifier ces champs avant de passer au statut expédié. Le suivi devient visible dans le compte et dans la recherche invité. Le site ne consulte aucun transporteur. Confirmer manuellement la livraison.
+3. Vérifier les emails d’expédition et de livraison avec et sans compte. Le choix de désactiver les mises à jour par email laisse les confirmations de paiement et de remboursement actives.
+4. Pour activer Web Push, générer une paire VAPID par environnement avec `cd server && npx --no-install web-push generate-vapid-keys` dans un terminal privé. Conserver la paire dans le gestionnaire de secrets. Définir `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY` et `WEB_PUSH_SUBJECT` avec un contact mailto valide. Garder la clé de chiffrement des abonnements et du MFA lors des redéploiements. Prévoir un nouvel abonnement sur les appareils si la paire VAPID change.
+5. Avec un compte de recette, ouvrir les préférences dans le profil. Tester le refus puis l’autorisation. Sur iPhone, ajouter la boutique à l’écran d’accueil et la lancer depuis son icône. Vérifier sur appareils physiques la réception en arrière-plan, le clic vers les commandes, la déconnexion et la désactivation. L’alerte doit rester générique. Vérifier aussi la réception des emails dans les deux langues.
+6. Surveiller les tentatives et l’ancienneté des entrées dans `push_deliveries`. Une destination expirée est supprimée. Les erreurs temporaires sont reprises dans la limite de huit tentatives et de 24 heures. Un arrêt après envoi et avant confirmation en base peut produire un doublon.
+
+Pour revenir en arrière, retirer ensemble les trois variables VAPID puis redémarrer les instances. Le retrait suspend les envois. Contrôler les notifications encore en attente avant réactivation. La version précédente peut utiliser la base migrée. Conserver les colonnes et les tables ajoutées, puis vérifier la file email et les commandes expédiées avant reprise.
 
 ## Remboursements
 

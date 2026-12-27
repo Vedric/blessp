@@ -108,8 +108,8 @@ export class OrdersController {
   updateStatus = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { id } = OrderParamsSchema.parse(req.params);
-      const { status, note } = UpdateOrderStatusSchema.parse(req.body);
-      const order = await this.ordersService.updateOrderStatus(id, status, note);
+      const { status, note, shipment } = UpdateOrderStatusSchema.parse(req.body);
+      const order = await this.ordersService.updateOrderStatus(id, status, note, shipment);
 
       sendSuccess(res, req, order);
     } catch (error) {

@@ -9,7 +9,7 @@ jest.mock('@core/database/client', () => {
     deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     delete: jest.fn(),
   };
-  const client: any = { mfaSetup: mockMfaSetup, user: { update: jest.fn() }, refreshToken: { deleteMany: jest.fn() }, $queryRaw: jest.fn() };
+  const client: any = { mfaSetup: mockMfaSetup, user: { update: jest.fn() }, refreshToken: { deleteMany: jest.fn() }, pushSubscription: { deleteMany: jest.fn() }, $queryRaw: jest.fn() };
   client.$transaction = jest.fn((callback: any) => callback(client));
   return {
     prisma: client,

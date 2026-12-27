@@ -23,6 +23,8 @@ export interface OrderResponse {
   paymentProvider: string;
   refundedCents: number;
   expiresAt: Date | null;
+  carrier: string | null;
+  trackingNumber: string | null;
   transactionKey: string | null;
   shippingAddress: Record<string, unknown> | null;
   billingAddress: Record<string, unknown> | null;

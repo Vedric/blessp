@@ -1,3 +1,4 @@
+import { Shipment } from '@/components/common/Shipment';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, ArrowRight, Check, ShieldCheck } from 'lucide-react';
@@ -7,7 +8,7 @@ import { useCurrency } from '@/context/CurrencyContext';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { cn } from '@/lib/utils';
 
-interface GuestOrder { orderNumber: string; status: string; paymentStatus: string; totalCents: number; refundedCents: number; items: { id: string; productName: string; quantity: number }[] }
+interface GuestOrder { carrier?: string | null; trackingNumber?: string | null; orderNumber: string; status: string; paymentStatus: string; totalCents: number; refundedCents: number; items: { id: string; productName: string; quantity: number }[] }
 const steps = ['pending', 'paid', 'confirmed', 'processing', 'shipped', 'delivered'];
 
 export default function GuestOrderPage() {
@@ -44,6 +45,7 @@ export default function GuestOrderPage() {
       </div>
       {order && <section aria-live="polite" className="mt-10 border border-neutral-200 bg-white p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="editorial-eyebrow">{t('guestOrder.number')}</p><h2 className="mt-2 break-all font-display text-2xl text-neutral-900">{order.orderNumber}</h2></div><div className="space-y-2 text-right text-sm"><p className="font-medium">{t(`orders.status.${order.status}`, { defaultValue: order.status })}</p><p className="text-neutral-600">{t(`orders.paymentStatus.${order.paymentStatus}`, { defaultValue: order.paymentStatus })}</p></div></div>
+        <Shipment order={order} />
         {currentStep >= 0 && <ol aria-label={t('orderTimeline.title')} className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">{steps.map((step, index) => <li key={step} aria-current={index === currentStep ? 'step' : undefined} className={cn('border-t-2 pt-3 text-xs', index <= currentStep ? 'border-[#80603c] text-neutral-900' : 'border-neutral-200 text-neutral-600')}><span className="mb-2 flex h-6 w-6 items-center justify-center rounded-full bg-neutral-100">{index < currentStep ? <Check className="h-3 w-3" aria-hidden="true" /> : index + 1}</span>{t(`orders.status.${step}`)}</li>)}</ol>}
         <ul className="mt-8 divide-y divide-neutral-100 border-y border-neutral-200">{order.items.map(item => <li key={item.id} className="flex gap-4 py-4 text-sm"><span className="text-neutral-600">{item.quantity} ×</span><span>{item.productName}</span></li>)}</ul>
         <dl className="ml-auto mt-5 max-w-xs space-y-2 text-sm"><div className="flex justify-between gap-4"><dt>{t('common.total')}</dt><dd className="font-medium">{formatPrice(order.totalCents)}</dd></div>{order.refundedCents > 0 && <div className="flex justify-between gap-4"><dt>{t('orders.status.refunded')}</dt><dd>{formatPrice(order.refundedCents)}</dd></div>}</dl>

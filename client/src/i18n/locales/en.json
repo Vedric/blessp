@@ -924,7 +924,7 @@
       },
       "dataCollected": {
         "title": "2. Personal Information We Collect",
-        "content": "We collect only the information we need to run the shop and serve you. Depending on how you use the site, this includes:\n\n• Account information: your first and last name, email address and a securely hashed password (we never store passwords in plain text).\n• Order information: the items you purchase, your shipping and billing addresses and, when provided, your phone number for delivery.\n• Guest checkout: the email address used to send your order confirmation and receipt.\n• Payment information: payments are processed by Stripe. Your full card number never reaches our servers; we keep only non-sensitive references such as the card brand, last four digits and expiry date.\n• Marketing information: your email address when you subscribe to the newsletter, and your email notification preferences.\n• Content you share: product reviews, wishlist items and messages sent through the contact form.\n• Loyalty information: the points you earn and redeem on your purchases.\n• Sign-in information: if you sign in with Google or Apple, we receive your name and email address from that provider; if you enable two-factor authentication, we store the secret required to verify your codes.\n• Technical information: the cookies and browser storage described in section 9."
+        "content": "We collect only the information we need to run the shop and serve you. Depending on how you use the site, this includes:\n\n• Account information: your first and last name, email address and a securely hashed password (we never store passwords in plain text).\n• Order information: the items you purchase, your shipping and billing addresses and, when provided, your phone number for delivery.\n• Guest checkout: the email address used to send your order confirmation and receipt.\n• Payment information: payments are processed by Stripe or PayPal depending on your choice. Your full card number never reaches our servers; we keep only non-sensitive references such as the card brand, last four digits and expiry date.\n• Device notifications: with your permission, we store an encrypted subscription linked to your session. Your browser’s push service relays an alert without order details. You can turn it off in your profile.\n• Marketing information: your email address when you subscribe to the newsletter, and your email notification preferences.\n• Content you share: product reviews, wishlist items and messages sent through the contact form.\n• Loyalty information: the points you earn and redeem on your purchases.\n• Sign-in information: if you sign in with Google or Apple, we receive your name and email address from that provider; if you enable two-factor authentication, we store the secret required to verify your codes.\n• Technical information: the cookies and browser storage described in section 9."
       },
       "purposes": {
         "title": "3. How We Use Your Information",
@@ -1079,7 +1079,23 @@
     "removeTitle": "Remove Payment Method",
     "removeConfirm": "Are you sure you want to remove this card? This action cannot be undone."
   },
+  "push": {
+    "title": "Notifications on this device",
+    "description": "Receive order updates on this device until you sign out.",
+    "error": "Could not update notifications. Please try again.",
+    "unsupported": "Notifications are unavailable in this browser. On iPhone, open the site from your Home Screen.",
+    "denied": "Notifications are blocked in your browser settings.",
+    "enable": "Enable notifications",
+    "disable": "Disable notifications"
+  },
+  "shipment": {
+    "carrier": "Carrier",
+    "number": "Tracking number",
+    "instruction": "For tracked parcels, fill in both fields before marking the order as shipped.",
+    "invalid": "Check both fields. Use letters, numbers or hyphens in the tracking number."
+  },
   "emailPreferences": {
+    "loadFailed": "Could not load preferences.",
     "title": "Email Preferences",
     "subtitle": "Choose which email notifications you would like to receive.",
     "backToProfile": "Profile",
