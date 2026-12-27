@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const CreateCouponSchema = z.object({
-  code: z.string().min(1, 'Coupon code is required.').max(50).trim().toUpperCase(),
+  code: z.string().trim().min(1, 'Coupon code is required.').max(50).toUpperCase(),
   discountType: z.enum(['percentage', 'fixed'], {
     error: 'Discount type must be "percentage" or "fixed".',
   }),
@@ -12,12 +12,12 @@ export const CreateCouponSchema = z.object({
 }).strict();
 
 export const ValidateCouponSchema = z.object({
-  code: z.string().min(1, 'Coupon code is required.').max(50).trim().toUpperCase(),
+  code: z.string().trim().min(1, 'Coupon code is required.').max(50).toUpperCase(),
   orderTotalCents: z.number().int().positive('Order total must be a positive integer.'),
 }).strict();
 
 export const ApplyCouponSchema = z.object({
-  code: z.string().min(1, 'Coupon code is required.').max(50).trim().toUpperCase(),
+  code: z.string().trim().min(1, 'Coupon code is required.').max(50).toUpperCase(),
   orderTotalCents: z.number().int().positive('Order total must be a positive integer.'),
 }).strict();
 

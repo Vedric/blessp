@@ -120,22 +120,7 @@ export default function ReturnPolicyPage() {
                       <div>
                         <p className="font-medium text-neutral-900">{t('returnPolicy.contactInfo.department')}</p>
                         <p className="mt-2 text-neutral-600">
-                          {t('common.email')}:{' '}
-                          <a
-                            href="mailto:returns@blessp.com"
-                            className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700"
-                          >
-                            returns@blessp.com
-                          </a>
-                        </p>
-                        <p className="mt-1 text-neutral-600">
-                          {t('returnPolicy.contactInfo.generalInquiries')}{' '}
-                          <a
-                            href="mailto:hello@blessp.com"
-                            className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700"
-                          >
-                            hello@blessp.com
-                          </a>
+                          <Link to="/contact" className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700">{t('footer.contactUs')}</Link>
                         </p>
                         <p className="mt-3 text-sm text-neutral-500">
                           {t('returnPolicy.contactInfo.responseTime')}

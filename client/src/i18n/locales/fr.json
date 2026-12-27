@@ -111,6 +111,8 @@
     "password": "Mot de passe",
     "city": "Ville",
     "postalCode": "Code postal",
+    "postalHint": "Au Canada, utilise le format H2X 1Y4.",
+    "provinceHint": "Utilise le code à deux lettres, par exemple QC.",
     "provinceState": "Province / État",
     "country": "Pays",
     "addressLine1": "Adresse (ligne 1)",
@@ -946,7 +948,7 @@
       },
       "rights": {
         "title": "8. Vos droits",
-        "content": "Sous réserve des lois applicables (la Loi 25 et la LPRPDE au Canada, le RGPD dans l'Espace économique européen), vous avez le droit :\n\n• d'accéder aux renseignements personnels que nous détenons à votre sujet;\n• de faire rectifier des renseignements inexacts ou incomplets;\n• de demander la suppression de vos renseignements, notamment en supprimant votre compte depuis votre profil;\n• de recevoir les renseignements que vous nous avez fournis dans un format technologique structuré et couramment utilisé (portabilité);\n• de retirer votre consentement en tout temps, par exemple en vous désabonnant de nos courriels ou en ajustant vos préférences;\n• de vous opposer à certains traitements ou d'en demander la limitation, lorsque le RGPD s'applique.\n\nPour exercer l'un de ces droits, écrivez à privacy@blessp.com. Nous répondons dans un délai de 30 jours. Si notre réponse ne vous satisfait pas, vous pouvez déposer une plainte auprès de la Commission d'accès à l'information du Québec (CAI), du Commissariat à la protection de la vie privée du Canada (CPVP) ou, si vous résidez dans l'Union européenne, de votre autorité de contrôle locale."
+        "content": "Sous réserve des lois applicables (la Loi 25 et la LPRPDE au Canada, le RGPD dans l'Espace économique européen), vous avez le droit :\n\n• d'accéder aux renseignements personnels que nous détenons à votre sujet;\n• de faire rectifier des renseignements inexacts ou incomplets;\n• de demander la suppression de vos renseignements, notamment en supprimant votre compte depuis votre profil;\n• de recevoir les renseignements que vous nous avez fournis dans un format technologique structuré et couramment utilisé (portabilité);\n• de retirer votre consentement en tout temps, par exemple en vous désabonnant de nos courriels ou en ajustant vos préférences;\n• de vous opposer à certains traitements ou d'en demander la limitation, lorsque le RGPD s'applique.\n\nPour exercer l'un de ces droits, utilisez notre formulaire de contact. Nous répondons dans un délai de 30 jours. Si notre réponse ne vous satisfait pas, vous pouvez déposer une plainte auprès de la Commission d'accès à l'information du Québec (CAI), du Commissariat à la protection de la vie privée du Canada (CPVP) ou, si vous résidez dans l'Union européenne, de votre autorité de contrôle locale."
       },
       "cookies": {
         "title": "9. Témoins (cookies) et stockage local",
@@ -954,7 +956,7 @@
       },
       "children": {
         "title": "10. Protection des mineurs",
-        "content": "Notre site s'adresse à un public général et n'est pas destiné aux enfants. Conformément à la Loi 25 du Québec, nous ne recueillons pas sciemment de renseignements personnels auprès de personnes de moins de 14 ans sans le consentement d'un parent ou d'un tuteur. Si vous croyez qu'un enfant nous a transmis des renseignements personnels, écrivez-nous à privacy@blessp.com et nous les supprimerons."
+        "content": "Notre site s'adresse à un public général et n'est pas destiné aux enfants. Conformément à la Loi 25 du Québec, nous ne recueillons pas sciemment de renseignements personnels auprès de personnes de moins de 14 ans sans le consentement d'un parent ou d'un tuteur. Si vous croyez qu'un enfant nous a transmis des renseignements personnels, utilisez notre formulaire de contact et nous les supprimerons."
       },
       "changes": {
         "title": "11. Modifications de la politique",
@@ -990,7 +992,7 @@
       },
       "process": {
         "title": "Comment effectuer un retour",
-        "content": "Pour initier un retour, veuillez suivre ces étapes :\n\n1. Contactez notre équipe à retours@blessp.com ou via la page Contact de notre site Web. Indiquez votre numéro de commande et le ou les articles que vous souhaitez retourner.\n\n2. Vous recevrez un numéro d'autorisation de retour de marchandise (ARM) accompagné d'instructions détaillées et d'une étiquette de retour prépayée (pour les commandes nationales).\n\n3. Emballez soigneusement le ou les articles dans leur emballage d'origine, apposez l'étiquette de retour et déposez le colis au point de collecte désigné du transporteur.\n\n4. Une fois votre retour reçu et inspecté, nous vous informerons par courriel du statut de votre remboursement ou échange.\n\nVeuillez ne pas renvoyer d'articles sans avoir préalablement obtenu un numéro ARM, car les retours non autorisés pourraient ne pas être traités."
+        "content": "Pour initier un retour, veuillez suivre ces étapes :\n\n1. Contactez notre équipe via le formulaire de contact. Indiquez votre numéro de commande et le ou les articles que vous souhaitez retourner.\n\n2. Vous recevrez un numéro d'autorisation de retour de marchandise (ARM) accompagné d'instructions détaillées et d'une étiquette de retour prépayée (pour les commandes nationales).\n\n3. Emballez soigneusement le ou les articles dans leur emballage d'origine, apposez l'étiquette de retour et déposez le colis au point de collecte désigné du transporteur.\n\n4. Une fois votre retour reçu et inspecté, nous vous informerons par courriel du statut de votre remboursement ou échange.\n\nVeuillez ne pas renvoyer d'articles sans avoir préalablement obtenu un numéro ARM, car les retours non autorisés pourraient ne pas être traités."
       },
       "refunds": {
         "title": "Processus de remboursement",

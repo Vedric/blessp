@@ -22,7 +22,27 @@ async function sdk(page: Page, mode = 'named') {
   await page.route('https://appleid.cdn-apple.com/**', route => mode === 'offline' ? route.abort() : route.fulfill({ contentType: 'application/javascript', body: appleScript }));
   return subject;
 }
+// The browser uses a local SDK stand-in. Only the signed webhook can settle an order.
+const stripeScript = `
+  window.Stripe = () => ({
+    createToken() {}, createPaymentMethod() {}, confirmCardPayment() {},
+    elements: options => ({
+      create(type, fields) {
+        window.paymentFields = fields;
+        return { mount(el) { el.textContent = 'Test card'; }, on() {}, off() {}, destroy() {}, update() {} };
+      }, update() {}
+    }),
+    retrievePaymentIntent: async () => ({paymentIntent: { status: 'requires_payment_method' }}),
+    async confirmPayment({confirmParams}) {
+      window.attempts = (window.attempts || 0) + 1;
+      window.confirmedBilling = confirmParams.payment_method_data.billing_details;
+      if (window.attempts === 1) return { error: { message: 'Test card declined' } };
+      return { paymentIntent: { status: 'succeeded' } };
+    },
+  });
+`;
 test.beforeEach(async ({ page }) => {
+  await page.route('https://js.stripe.com/**', route => route.fulfill({ contentType: 'application/javascript', body: stripeScript }));
   test.info().annotations.push({ type: 'provider-boundary', description: 'SDKs and provider responses are synthetic; app routes, persistence and browser navigation are real.' });
   await page.addInitScript(() => { localStorage.setItem('preferred_language', 'en'); localStorage.setItem('blessp_cookie_consent', 'rejected'); localStorage.setItem('blessp_mfa_reminded_at', String(Date.now())); });
 });
@@ -144,4 +164,48 @@ for (const boundary of ['order', 'provider']) test(`lost ${boundary} response re
   expect((await db.productVariant.findUniqueOrThrow({ where: { id: variant.id } })).stock).toBe(10);
   expect((await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('cancelled');
   expect(await db.orderStatusHistory.count({ where: { orderId: order.id, status: 'cancelled' } })).toBe(1);
+});
+
+test('card checkout keeps distinct billing after reload, retries a decline and waits for a verified event', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await prepareCheckout(page);
+  await page.getByRole('radio', { name: /Card, Apple Pay or Google Pay/ }).check();
+  await page.getByRole('checkbox', { name: /billing.*same/i }).click();
+  await page.locator('#billing-country').selectOption('FR');
+  for (const [field, value] of Object.entries({ firstName: 'Camille', lastName: 'Test', addressLine1: '1 rue Test', city: 'Paris', postalCode: '75001' })) {
+    await page.locator('#billing-' + field).fill(value);
+  }
+  await page.getByRole('button', { name: 'Continue to Payment' }).click();
+  const pay = page.getByRole('button', { name: 'Place Order' });
+  await expect(pay).toBeEnabled();
+  await page.reload();
+  await expect(pay).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await pay.click();
+  await expect(page.getByRole('alert')).toContainText('Test card declined');
+  await expect(pay).toBeEnabled();
+  expect(await page.evaluate(() => Reflect.get(window, 'confirmedBilling'))).toMatchObject({
+    name: 'Camille Test', address: { country: 'FR', postal_code: '75001', city: 'Paris', line1: '1 rue Test' },
+  });
+  const pending = await page.evaluate(() => JSON.parse(sessionStorage.getItem('blessp_checkout_pending')!));
+  const order = await db.order.findUniqueOrThrow({ where: { id: pending.orderId } });
+  expect(order.paymentStatus).toBe('pending');
+  expect(order.shippingAddress.country).toBe('CA');
+  expect(order.billingAddress.country).toBe('FR');
+  const lookup = page.waitForResponse('**/orders/guest/lookup');
+  await pay.click();
+  expect((await (await lookup).json()).data.paymentStatus).toBe('pending');
+  await expect(page.getByText(/order confirmed/i)).toHaveCount(0);
+  const Stripe = require('../../../server/node_modules/stripe');
+  const data = JSON.stringify({ id: 'evt_' + crypto.randomUUID(), type: 'payment_intent.succeeded',
+    data: { object: { id: order.transactionKey, currency: 'cad', amount: order.totalCents, amount_received: order.totalCents, metadata: { orderId: order.id } } } });
+  const signature = Stripe.webhooks.generateTestHeaderString({ payload: data, secret: process.env.STRIPE_WEBHOOK_SECRET });
+  const notify = () => page.request.post('/api/v1/payments/webhook', { data, headers: { 'Content-Type': 'application/json', 'stripe-signature': signature } });
+  expect((await notify()).status()).toBe(200);
+  expect((await notify()).status()).toBe(200);
+  await expect(page.getByText(/order confirmed/i).first()).toBeVisible();
+  expect(await db.orderStatusHistory.count({ where: { orderId: order.id, status: 'paid' } })).toBe(1);
+  expect(await db.emailOutbox.count({ where: { id: 'order-confirmation-' + order.id } })).toBe(1);
+  expect(await page.evaluate(() => sessionStorage.getItem('blessp_checkout_pending'))).toBeNull();
 });

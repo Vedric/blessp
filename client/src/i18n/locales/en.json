@@ -111,6 +111,8 @@
     "password": "Password",
     "city": "City",
     "postalCode": "Postal Code",
+    "postalHint": "Canadian format, for example H2X 1Y4",
+    "provinceHint": "Enter the two-letter code, for example QC.",
     "provinceState": "Province / State",
     "country": "Country",
     "addressLine1": "Address Line 1",
@@ -946,7 +948,7 @@
       },
       "rights": {
         "title": "8. Your Rights",
-        "content": "Subject to applicable law (Law 25 and PIPEDA in Canada, the GDPR in the European Economic Area), you have the right to:\n\n• access the personal information we hold about you;\n• rectify inaccurate or incomplete information;\n• request deletion of your information, including by deleting your account from your profile;\n• receive the information you provided to us in a structured, commonly used technological format (portability);\n• withdraw your consent at any time, for example by unsubscribing from our emails or updating your email preferences;\n• object to, or request the restriction of, certain processing where the GDPR applies.\n\nTo exercise any of these rights, write to privacy@blessp.com. We respond within 30 days. If you are not satisfied with our answer, you may file a complaint with the Commission d'accès à l'information du Québec (CAI), the Office of the Privacy Commissioner of Canada (OPC) or, if you are in the European Union, your local supervisory authority."
+        "content": "Subject to applicable law (Law 25 and PIPEDA in Canada, the GDPR in the European Economic Area), you have the right to:\n\n• access the personal information we hold about you;\n• rectify inaccurate or incomplete information;\n• request deletion of your information, including by deleting your account from your profile;\n• receive the information you provided to us in a structured, commonly used technological format (portability);\n• withdraw your consent at any time, for example by unsubscribing from our emails or updating your email preferences;\n• object to, or request the restriction of, certain processing where the GDPR applies.\n\nTo exercise any of these rights, use the contact form. We respond within 30 days. If you are not satisfied with our answer, you may file a complaint with the Commission d'accès à l'information du Québec (CAI), the Office of the Privacy Commissioner of Canada (OPC) or, if you are in the European Union, your local supervisory authority."
       },
       "cookies": {
         "title": "9. Cookies and Browser Storage",
@@ -954,7 +956,7 @@
       },
       "children": {
         "title": "10. Children's Privacy",
-        "content": "Our website is intended for a general audience and is not directed at children. In line with Quebec's Law 25, we do not knowingly collect personal information from anyone under 14 years of age without the consent of a parent or guardian. If you believe a child has provided us with personal information, contact us at privacy@blessp.com and we will delete it."
+        "content": "Our website is intended for a general audience and is not directed at children. In line with Quebec's Law 25, we do not knowingly collect personal information from anyone under 14 years of age without the consent of a parent or guardian. If you believe a child has provided us with personal information, use the contact form and we will delete it."
       },
       "changes": {
         "title": "11. Changes to This Policy",
@@ -990,7 +992,7 @@
       },
       "process": {
         "title": "How to Initiate a Return",
-        "content": "To start a return, please follow these steps:\n\n1. Contact our support team at returns@blessp.com or through the Contact page on our website. Include your order number and the item(s) you wish to return.\n\n2. You will receive a Return Merchandise Authorization (RMA) number along with detailed instructions and a prepaid return shipping label (for domestic orders).\n\n3. Pack the item(s) securely in their original packaging, attach the return label, and drop the package off at the designated carrier location.\n\n4. Once your return is received and inspected, we will notify you by email regarding the status of your refund or exchange.\n\nPlease do not send items back without first obtaining an RMA number, as unauthorized returns may not be processed."
+        "content": "To start a return, please follow these steps:\n\n1. Contact our support team through the contact form. Include your order number and the item(s) you wish to return.\n\n2. You will receive a Return Merchandise Authorization (RMA) number along with detailed instructions and a prepaid return shipping label (for domestic orders).\n\n3. Pack the item(s) securely in their original packaging, attach the return label, and drop the package off at the designated carrier location.\n\n4. Once your return is received and inspected, we will notify you by email regarding the status of your refund or exchange.\n\nPlease do not send items back without first obtaining an RMA number, as unauthorized returns may not be processed."
       },
       "refunds": {
         "title": "Refund Process",

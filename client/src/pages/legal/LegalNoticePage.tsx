@@ -115,15 +115,10 @@ export default function LegalNoticePage() {
                       </div>
                       <div>
                         <dt className="text-xs tracking-widest text-neutral-500 uppercase">
-                          {t('common.email')}
+                          {t('footer.contactUs')}
                         </dt>
                         <dd className="mt-0.5">
-                          <a
-                            href="mailto:hello@blessp.com"
-                            className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700"
-                          >
-                            hello@blessp.com
-                          </a>
+                          <Link to="/contact" className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700">{t('footer.contactUs')}</Link>
                         </dd>
                       </div>
                     </dl>

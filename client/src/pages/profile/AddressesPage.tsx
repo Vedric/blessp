@@ -1,3 +1,4 @@
+import { PostalFields } from '@/components/common/PostalFields';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -101,16 +102,10 @@ export default function AddressesPage() {
     setError('');
     setIsSaving(true);
     try {
-      const payload = {
-        ...form,
-        addressLine2: form.addressLine2 || undefined,
-        phone: form.phone || undefined,
-        province: form.province || undefined,
-      };
       if (editingId) {
-        await api.patch(`/addresses/${editingId}`, payload);
+        await api.patch(`/addresses/${editingId}`, form);
       } else {
-        await api.post('/addresses', payload);
+        await api.post('/addresses', form);
       }
       await fetchAddresses();
       closeForm();
@@ -219,7 +214,7 @@ export default function AddressesPage() {
                         <label htmlFor="field-firstName" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.firstName')}
                         </label>
-                        <input id="field-firstName"
+                        <input id="field-firstName" autoComplete="given-name" pattern={'.*\\S.*'}
                           required
                           value={form.firstName}
                           onChange={(e) =>
@@ -232,7 +227,7 @@ export default function AddressesPage() {
                         <label htmlFor="field-lastName" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.lastName')}
                         </label>
-                        <input id="field-lastName"
+                        <input id="field-lastName" autoComplete="family-name" pattern={'.*\\S.*'}
                           required
                           value={form.lastName}
                           onChange={(e) =>
@@ -246,7 +241,7 @@ export default function AddressesPage() {
                       <label htmlFor="field-phone" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.phone')}
                         </label>
-                        <input id="field-phone"
+                        <input id="field-phone" autoComplete="tel"
                         type="tel"
                         value={form.phone}
                         onChange={(e) =>
@@ -260,7 +255,7 @@ export default function AddressesPage() {
                       <label htmlFor="field-addressLine1" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.addressLine1')}
                         </label>
-                        <input id="field-addressLine1"
+                        <input id="field-addressLine1" autoComplete="address-line1" pattern={'.*\\S.*'}
                         required
                         value={form.addressLine1}
                         onChange={(e) =>
@@ -273,7 +268,7 @@ export default function AddressesPage() {
                       <label htmlFor="field-addressLine2" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.addressLine2')}
                         </label>
-                        <input id="field-addressLine2"
+                        <input id="field-addressLine2" autoComplete="address-line2"
                         value={form.addressLine2}
                         onChange={(e) =>
                           setForm({ ...form, addressLine2: e.target.value })
@@ -287,7 +282,7 @@ export default function AddressesPage() {
                         <label htmlFor="field-city" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.city')}
                         </label>
-                        <input id="field-city"
+                        <input id="field-city" autoComplete="address-level2" pattern={'.*\\S.*'}
                           required
                           value={form.city}
                           onChange={(e) =>
@@ -296,37 +291,17 @@ export default function AddressesPage() {
                           className={cn(inputClass, 'mt-2')}
                         />
                       </div>
-                      <div>
-                        <label htmlFor="field-postalCode" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
-                          {t('common.postalCode')}
-                        </label>
-                        <input id="field-postalCode"
-                          required
-                          value={form.postalCode}
-                          onChange={(e) =>
-                            setForm({ ...form, postalCode: e.target.value })
-                          }
-                          className={cn(inputClass, 'mt-2')}
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="field-province" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
-                          {t('common.provinceState')}
-                        </label>
-                        <input id="field-province"
-                          value={form.province}
-                          onChange={(e) =>
-                            setForm({ ...form, province: e.target.value })
-                          }
-                          className={cn(inputClass, 'mt-2')}
-                        />
-                      </div>
+                      <PostalFields
+                        prefix="field" address={form}
+                        onChange={(field, value) => setForm(current => ({ ...current, [field]: value }))}
+                        inputClass={cn(inputClass, 'mt-2')}
+                      />
                     </div>
                     <div>
                       <label htmlFor="field-country" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.country')}
                         </label>
-                        <select id="field-country"
+                        <select id="field-country" autoComplete="country"
                         value={form.country}
                         onChange={(e) =>
                           setForm({ ...form, country: e.target.value })

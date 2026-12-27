@@ -6,6 +6,23 @@ module.exports = function installProviderFixtures(app) {
   if (process.env.NODE_ENV !== 'test' || !/_(test|audit|ci)$/.test(database.pathname) || database.searchParams.get('schema') !== 'e2e') throw new Error('Provider simulation requires the isolated E2E schema.');
   const { Env } = require('../server/dist/core/config/env');
   Env.PAYPAL_CLIENT_ID = 'synthetic'; Env.PAYPAL_CLIENT_SECRET = 'synthetic'; Env.PAYPAL_WEBHOOK_ID = 'synthetic'; Env.PAYPAL_ENVIRONMENT = 'sandbox';
+  // Keep the real Stripe signature verifier and all database writes.
+  const Stripe = require('../server/node_modules/stripe');
+  const { PaymentsService } = require('../server/dist/features/payments/payments.service');
+  const intents = new Map();
+  PaymentsService.prototype.requireStripe = () => ({
+    webhooks: Stripe.webhooks,
+    paymentIntents: {
+      async create(data) {
+        const id = 'pi_' + crypto.randomUUID();
+        const intent = { ...data, id, client_secret: id + '_secret_isolated', status: 'requires_payment_method' };
+        intents.set(id, intent);
+        return intent;
+      },
+      async retrieve(id) { return intents.get(id); },
+      async cancel(id) { return Object.assign(intents.get(id), { status: 'canceled' }); },
+    },
+  });
   const { paypalGateway } = require('../server/dist/features/payments/paypal.gateway');
   const orders = new Map();
   paypalGateway.request = async (path, method, body) => {

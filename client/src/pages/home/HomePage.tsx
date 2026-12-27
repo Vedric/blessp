@@ -86,17 +86,17 @@ export default function HomePage() {
           </>}
         </video>
         <div className="campaign-shade absolute inset-0" />
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-6 py-10 sm:px-10 md:py-14 lg:px-16">
+        <div className="campaign-content relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-5 py-6 sm:px-10 sm:py-10 md:py-14 lg:px-16">
           <div className="flex items-center justify-between gap-5 border-b border-white/30 pb-5 text-[10px] font-medium uppercase tracking-[0.22em] text-white">
             <p>{t('home.editorial.eyebrow')}</p><span className="hidden sm:block">{t('home.editorial.signature')}</span>
           </div>
-          <div className="py-14 md:py-16">
+          <div className="campaign-copy py-8 sm:py-14 md:py-16">
             <h1 className="font-display text-[clamp(4rem,12vw,10.5rem)] font-medium leading-none tracking-[-0.06em] text-white">BLE$$ P</h1>
-            <p className="mt-6 max-w-xl font-display text-3xl italic leading-snug text-[#eee4d4] sm:text-4xl md:text-5xl">{t('home.editorial.headline')}</p>
+            <p className="mt-4 max-w-xl font-display text-2xl italic leading-snug text-[#eee4d4] sm:text-4xl md:text-5xl">{t('home.editorial.headline')}</p>
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-white">{t('home.editorial.description')}</p>
-            <div className="mt-9 flex flex-wrap items-center gap-x-8 gap-y-5">
-              <Link to="/shop" className="inline-flex min-h-12 items-center gap-8 bg-[#f2e8d7] px-6 py-4 text-xs font-semibold uppercase tracking-widest text-neutral-950 transition-colors hover:bg-white">{t('home.shopCollection')}<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
-              <Link to="/shop?category=Sets" className="inline-flex min-h-11 items-center gap-3 border-b border-white/70 py-2 text-xs font-medium uppercase tracking-widest text-white">{t('home.editorial.shopSets')}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3 sm:mt-9">
+              <Link to="/shop" className="group inline-flex min-h-12 items-center justify-between gap-4 sm:gap-8 bg-[#f2e8d7] px-6 py-4 text-xs font-semibold uppercase tracking-widest text-neutral-950 transition-colors hover:bg-white">{t('home.shopCollection')}<ArrowUpRight className="h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" aria-hidden="true" /></Link>
+              <Link to="/shop?category=Sets" className="group inline-flex min-h-11 items-center gap-3 border-b border-white/70 py-2 text-xs font-medium uppercase tracking-widest text-white">{t('home.editorial.shopSets')}<ArrowRight className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" /></Link>
             </div>
           </div>
           <div className="flex items-end justify-between gap-4 border-t border-white/30 pt-5">

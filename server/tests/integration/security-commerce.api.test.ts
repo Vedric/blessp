@@ -23,7 +23,7 @@ import { purgeDeletedAccounts } from '../../src/core/maintenance';
 beforeAll(setupTestDatabase);
 afterEach(async () => { jest.restoreAllMocks(); await cleanDatabase(); });
 afterAll(teardownTestDatabase);
-const shipping = { firstName: 'Test', lastName: 'Buyer', addressLine1: '123 Test St', city: 'Montreal', postalCode: 'H2X1Y4', country: 'CA' };
+const shipping = { firstName: 'Test', lastName: 'Buyer', addressLine1: '123 Test St', city: 'Montreal', postalCode: 'H2X1Y4', province: 'QC', country: 'CA' };
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const orders = new OrdersService(new OrdersRepository(), new CartRepository(), new CouponsService(new CouponsRepository()));
 async function product(stock = 10, price = 10000) {

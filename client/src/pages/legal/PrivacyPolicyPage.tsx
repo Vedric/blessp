@@ -89,13 +89,7 @@ export default function PrivacyPolicyPage() {
                     <p className="font-medium text-neutral-900">BLE$$ P</p>
                     <p className="mt-1 text-neutral-600">{t('privacy.officer.role')}</p>
                     <p className="mt-2 text-neutral-600">
-                      {t('common.email')}:{' '}
-                      <a
-                        href="mailto:privacy@blessp.com"
-                        className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700"
-                      >
-                        privacy@blessp.com
-                      </a>
+                      <Link to="/contact" className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700">{t('footer.contactUs')}</Link>
                     </p>
                     <p className="mt-1 text-neutral-600">{t('privacy.officer.address')}</p>
                   </div>

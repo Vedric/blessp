@@ -114,7 +114,7 @@ export default function ContactPage() {
     setTouched({ name: true, email: true, subject: true, message: true });
     if (!validate()) {
       const firstErrorField = formRef.current?.querySelector('[data-error="true"]');
-      firstErrorField?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstErrorField?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
       return;
     }
 
@@ -540,29 +540,10 @@ export default function ContactPage() {
             <motion.div className="mt-2 h-px w-10 bg-brand-500" variants={fadeUp} />
 
             <motion.div className="mt-8 space-y-8" variants={fadeUp}>
-              <div>
-                <p className="text-sm font-medium tracking-widest text-neutral-900 uppercase">
-                  {t('common.email')}
-                </p>
-                <a
-                  href="mailto:hello@blessp.com"
-                  className="mt-2 block text-neutral-600 transition-colors hover:text-brand-700"
-                >
-                  hello@blessp.com
-                </a>
-              </div>
-
-              <div>
-                <p className="text-sm font-medium tracking-widest text-neutral-900 uppercase">
-                  {t('contact.info.returns')}
-                </p>
-                <a
-                  href="mailto:returns@blessp.com"
-                  className="mt-2 block text-neutral-600 transition-colors hover:text-brand-700"
-                >
-                  returns@blessp.com
-                </a>
-              </div>
+              <Link to="/return-policy" className="inline-flex min-h-11 items-center gap-2 text-brand-700 underline underline-offset-4">
+                {t('footer.returnPolicy')}
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
 
               {socialLinks.length > 0 && <div>
                 <p className="text-sm font-medium tracking-widest text-neutral-900 uppercase">{t('contact.info.followUs')}</p>

@@ -66,6 +66,7 @@ async function seedProductAndCart(user: TestUser): Promise<{
       addressLine1: '12 Rue de Paris',
       city: 'Montreal',
       postalCode: 'H2X 1Y4',
+      province: 'QC',
       country: 'CA',
     })
     .expect(201);
@@ -107,6 +108,7 @@ describe('Orders API integration tests', () => {
           addressLine1: '10 Rue Bleue',
           city: 'Montreal',
           postalCode: 'H2X 1Y4',
+          province: 'QC',
           country: 'CA',
         })
         .expect(201);
@@ -136,7 +138,8 @@ describe('Orders API integration tests', () => {
           lastName: 'B',
           addressLine1: '1 Street',
           city: 'City',
-          postalCode: '00000',
+          postalCode: 'H2X 1Y4',
+          province: 'QC',
           country: 'CA',
         })
         .expect(422);
@@ -154,7 +157,8 @@ describe('Orders API integration tests', () => {
           lastName: 'B',
           addressLine1: '1 Street',
           city: 'City',
-          postalCode: '00000',
+          postalCode: 'H2X 1Y4',
+          province: 'QC',
           country: 'CA',
         })
         .expect(401);

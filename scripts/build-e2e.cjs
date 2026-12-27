@@ -9,7 +9,7 @@ const result = spawnSync('npm', ['run', 'build'], {
   env: {
     ...process.env,
     NODE_ENV: 'production',
-    VITE_STRIPE_PUBLISHABLE_KEY: '',
+    VITE_STRIPE_PUBLISHABLE_KEY: providers ? 'pk_test_isolated_fixture' : '',
     VITE_GOOGLE_CLIENT_ID: providers ? 'isolated-google-client' : '',
     VITE_APPLE_CLIENT_ID: providers ? 'isolated-apple-client' : '',
   },

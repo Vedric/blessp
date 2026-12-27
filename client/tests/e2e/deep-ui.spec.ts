@@ -130,6 +130,11 @@ for (const [name, viewport, touch] of [
   try {
     for (const route of ['/', '/shop', `/products/${item.id}`, '/signup', '/signin', '/contact', '/order-status', '/privacy']) {
       await page.goto(route); await page.waitForLoadState('networkidle'); await expect(page.locator('main')).toBeVisible();
+      if (route === '/') {
+        const cta = page.locator('.campaign-hero a[href="/shop"]');
+        await expect(cta).toBeInViewport({ ratio: 1 });
+        expect((await cta.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
       if (route === '/signup') { await page.locator('#password').fill(password); await page.locator('#confirmPassword').fill(password); await page.locator('#confirmPassword').blur(); }
       // Exercise scroll-dependent content and load lazy images before auditing
       // and capturing the complete page, including the animated footer.
