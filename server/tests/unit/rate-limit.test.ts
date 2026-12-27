@@ -45,3 +45,36 @@ it('verified customers behind one address have independent quotas', async () => 
   await request(app).get('/protected').set('Authorization', `Bearer ${second}`).expect(200);
   await request(app).get('/protected').expect(200);
 });
+
+it('keeps serving after Redis drops between increment and the end of a rotation', async () => {
+  const previous = process.env.NODE_ENV;
+  const call = jest.fn(async (command: string) => {
+    if (command === 'SCRIPT') return 'loaded';
+    if (command === 'EVALSHA') return [1, 900000];
+    throw new Error('Redis offline');
+  });
+  const warn = jest.fn();
+  let limiter!: RequestHandler;
+  try {
+    process.env.NODE_ENV = 'development';
+    jest.isolateModules(() => {
+      jest.doMock('../../src/core/cache/redis.client', () => ({ getRedisClient: () => ({ status: 'ready', call }) }));
+      jest.doMock('../../src/core/observability/logger', () => ({ logger: { warn } }));
+      limiter = require('../../src/core/middleware/rate.limit').refreshRateLimiter;
+    });
+  } finally {
+    jest.dontMock('../../src/core/cache/redis.client');
+    jest.dontMock('../../src/core/observability/logger');
+    process.env.NODE_ENV = previous;
+  }
+  const app = express();
+  const refreshToken = new TokenService().signRefreshToken({ userId: crypto.randomUUID(), familyId: crypto.randomUUID() });
+  app.post('/refresh', (req, _res, next) => {
+    req.cookies = { refreshToken };
+    next();
+  }, limiter, (_req, res) => res.sendStatus(200));
+  await request(app).post('/refresh').expect(200);
+  await new Promise(resolve => setImmediate(resolve));
+  expect(warn).toHaveBeenCalledWith({ errorType: 'Error' }, 'Could not release the Redis rate limit counter');
+  await request(app).post('/refresh').expect(200);
+});

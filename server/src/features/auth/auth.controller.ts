@@ -80,7 +80,7 @@ export class AuthController {
   logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
-      if (refreshToken) {
+      if (typeof refreshToken === 'string' && refreshToken) {
         await this.authService.logout(refreshToken);
       }
 

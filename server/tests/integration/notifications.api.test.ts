@@ -156,3 +156,13 @@ it('does not send to an expired session even if its job was already queued', asy
   expect(send).not.toHaveBeenCalled();
   expect(await prisma.pushDelivery.count()).toBe(0);
 });
+
+it('rejects a non-string session cookie and still allows local sign-out', async () => {
+  const user = await registerTestUser();
+  const malformed = { ...headers(user), Cookie: 'refreshToken=' + encodeURIComponent('j:{}') };
+  await request(app).get(pushPath).set(malformed).expect(401);
+  await request(app).post('/api/v1/auth/refresh').set(malformed).expect(401);
+  const logout = await request(app).post('/api/v1/auth/logout').set(malformed).expect(204);
+  expect(logout.get('Set-Cookie')?.[0]).toMatch(/^refreshToken=;/);
+  await request(app).get(pushPath).set(headers(user)).expect(200);
+});

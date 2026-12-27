@@ -16,10 +16,12 @@ router.use(authenticate);
 
 function withSession<T>(req: Request, action: (tx: Prisma.TransactionClient, userId: string, familyId: string) => Promise<T>) {
   const { userId } = (req as AuthenticatedRequest).user;
+  const refreshToken = req.cookies?.refreshToken;
+  if (typeof refreshToken !== 'string' || !refreshToken) throw new UnauthorizedError('Sign in again to manage notifications.');
   return transaction(async tx => {
     await lockResource(tx, 'session:' + userId);
     const session = await tx.refreshToken.findUnique({
-      where: { userId, token: hashToken(req.cookies?.refreshToken ?? ''), usedAt: null, expiresAt: { gt: new Date() } },
+      where: { userId, token: hashToken(refreshToken), usedAt: null, expiresAt: { gt: new Date() } },
     });
     if (!session) throw new UnauthorizedError('Sign in again to manage notifications.');
     return action(tx, userId, session.familyId);

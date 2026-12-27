@@ -89,6 +89,9 @@ paths:
       responses:
         '200':
           description: Authentication successful
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
           content:
             application/json:
               schema:
@@ -106,29 +109,25 @@ paths:
       operationId: refreshTokens
       tags:
       - Auth
-      summary: Rotate the refresh token and issue a new token pair
-      description: 'Consumes the provided refresh token, invalidates it, and returns a new access/refresh token
-        pair. Detects token reuse and revokes the entire token family when reuse is identified. Rate limited to
-        10 requests per 15 minutes per IP address.
-
-        '
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshTokenRequest'
+      summary: Rotate the session cookie and issue an access token
+      description: Each successful renewal replaces the HttpOnly cookie. A reused token revokes its family.
+        A missing cookie returns 401 without using the sign-in quota. Failed rotations have an independent
+        limit of 10 per 15 minutes by verified family or by IP for invalid cookies. In-flight requests count
+        until a successful response completes. The global API quota still applies.
+      security:
+      - refreshCookie: []
       responses:
         '200':
-          description: Tokens rotated successfully
+          description: Session renewed
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenPairResponse'
+                $ref: '#/components/schemas/RefreshResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/ValidationError'
         '429':
           $ref: '#/components/responses/RateLimitExceeded'
         '500':
@@ -138,21 +137,21 @@ paths:
       operationId: logoutUser
       tags:
       - Auth
-      summary: Revoke a refresh token and end the session
-      description: 'Invalidates the provided refresh token so it can no longer be used to obtain new access tokens.
-
-        '
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LogoutRequest'
+      summary: Revoke the session and clear its cookie
+      description: Ends the matching session family when present. No request body is required.
+      security:
+      - refreshCookie: []
+      - {}
       responses:
         '204':
-          description: Session terminated successfully
-        '422':
-          $ref: '#/components/responses/ValidationError'
+          description: Session cookie cleared
+          headers:
+            Set-Cookie:
+              description: Expires the refreshToken cookie on /api/v1/auth.
+              schema:
+                type: string
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
         '500':
           $ref: '#/components/responses/InternalError'
   /auth/forgot-password:
@@ -329,6 +328,9 @@ paths:
       responses:
         '200':
           description: Authentication successful
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
           content:
             application/json:
               schema:
@@ -362,6 +364,9 @@ paths:
       responses:
         '200':
           description: Authentication successful
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookie'
           content:
             application/json:
               schema:
@@ -2263,6 +2268,8 @@ paths:
                 $ref: '#/components/schemas/MessageResponse'
         '422':
           description: Consent or email invalid
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
   /newsletter/unsubscribe:
     post:
       operationId: unsubscribeNewsletter
@@ -2290,6 +2297,8 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '500':
           $ref: '#/components/responses/InternalError'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
   /loyalty/balance:
     get:
       operationId: getLoyaltyBalance
@@ -2824,6 +2833,8 @@ paths:
           description: Invalid session, factor or unsafe reconfiguration
         '422':
           description: Invalid input
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
   /users/export:
     get:
       tags:
@@ -3282,6 +3293,8 @@ paths:
           description: Subscription confirmed
         '422':
           description: Invalid or expired token
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
   /admin/inventory:
     get:
       operationId: listInventory
@@ -3648,6 +3661,11 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 components:
+  headers:
+    SessionCookie:
+      description: HttpOnly refreshToken cookie scoped to /api/v1/auth with SameSite=Strict and Secure in production.
+      schema:
+        type: string
   securitySchemes:
     refreshCookie:
       type: apiKey
@@ -3937,23 +3955,6 @@ components:
           type: string
           format: date-time
           description: When the OAuth account was linked
-    RefreshTokenRequest:
-      type: object
-      required:
-      - refreshToken
-      properties:
-        refreshToken:
-          type: string
-          minLength: 1
-          description: The refresh token from the previous token pair
-    LogoutRequest:
-      type: object
-      required:
-      - refreshToken
-      properties:
-        refreshToken:
-          type: string
-          minLength: 1
     ForgotPasswordRequest:
       type: object
       required:
@@ -3984,18 +3985,14 @@ components:
           minLength: 12
           maxLength: 128
           description: Must contain at least one uppercase letter and one number
-    TokenPair:
+    AccessTokens:
       type: object
-      required:
-      - accessToken
-      - refreshToken
+      required: [accessToken]
+      additionalProperties: false
       properties:
         accessToken:
           type: string
-          description: Short-lived JWT access token (15-minute TTL)
-        refreshToken:
-          type: string
-          description: Long-lived refresh token for obtaining new access tokens
+          description: Short-lived bearer access token
     User:
       type: object
       required:
@@ -5504,14 +5501,19 @@ components:
               user:
                 $ref: '#/components/schemas/User'
               tokens:
-                $ref: '#/components/schemas/TokenPair'
-    TokenPairResponse:
+                $ref: '#/components/schemas/AccessTokens'
+    RefreshResponse:
       allOf:
       - $ref: '#/components/schemas/DataEnvelope'
       - type: object
+        required: [data]
         properties:
           data:
-            $ref: '#/components/schemas/TokenPair'
+            type: object
+            required: [tokens]
+            properties:
+              tokens:
+                $ref: '#/components/schemas/AccessTokens'
     UserDataResponse:
       allOf:
       - $ref: '#/components/schemas/DataEnvelope'

@@ -13,11 +13,24 @@ const noopMiddleware: RequestHandler = (_req, _res, next) => next();
 
 const tokenService = new TokenService();
 
+// passOnStoreError covers increments. A successful response also releases
+// its counter asynchronously, after Express has already sent the headers.
+class SharedLimiterStore extends RedisStore {
+  override async decrement(key: string): Promise<void> {
+    try {
+      await super.decrement(key);
+    } catch (error) {
+      // Keep the conservative count until the window expires.
+      logger.warn({ errorType: error instanceof Error ? error.name : 'Unknown' }, 'Could not release the Redis rate limit counter');
+    }
+  }
+}
+
 /**
  * Builds a Redis-backed store for a limiter so counters are shared across
  * instances and survive restarts. Returns undefined when Redis is not
  * configured, in which case express-rate-limit falls back to its in-memory
- * store (acceptable for local development, never for production).
+ * store. A multi-instance deployment needs Redis to share its counters.
  *
  * Each limiter needs its own store instance with a distinct prefix so their
  * counters never collide in a shared Redis.
@@ -26,7 +39,7 @@ function createRedisStore(prefix: string): RedisStore | undefined {
   const client = getRedisClient();
   if (!client) return undefined;
 
-  return new RedisStore({
+  return new SharedLimiterStore({
     prefix,
     sendCommand: async (...args: string[]): Promise<RedisReply> => {
       // ioredis enforces its own bounded command timeout and disables offline queuing.
@@ -74,6 +87,8 @@ interface LimiterConfig {
   limit: number;
   storePrefix: string;
   message: string;
+  keyGenerator?: (req: Request) => string;
+  skipSuccessfulRequests?: boolean;
 }
 
 function createLimiter(config: LimiterConfig): RequestHandler {
@@ -82,7 +97,8 @@ function createLimiter(config: LimiterConfig): RequestHandler {
     limit: config.limit,
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: clientKeyGenerator,
+    keyGenerator: config.keyGenerator ?? clientKeyGenerator,
+    skipSuccessfulRequests: config.skipSuccessfulRequests ?? false,
     logger: limiterLogger,
     message: { error: { code: 'RATE_LIMIT_EXCEEDED', message: config.message } },
   };
@@ -125,6 +141,41 @@ export const authRateLimiter: RequestHandler = isTest
       storePrefix: 'blessp-api:rl:auth:',
       message: 'Too many authentication attempts. Please wait before trying again.',
     });
+
+export const newsletterRateLimiter: RequestHandler = isTest
+  ? noopMiddleware
+  : createLimiter({
+      windowMs: 15 * 60 * 1000,
+      limit: 10,
+      storePrefix: 'blessp-api:rl:newsletter:',
+      message: 'Too many newsletter requests. Please wait before trying again.',
+    });
+
+// Bootstrap runs on every document, including anonymous tabs. The global
+// limiter covers every request. Only failed cookie rotations consume this
+// separate quota. A revoked family cannot lock out a new session on the same IP.
+const rotationAttempts = isTest
+  ? noopMiddleware
+  : createLimiter({
+      windowMs: 15 * 60 * 1000,
+      limit: 10,
+      storePrefix: 'blessp-api:rl:rotation:',
+      skipSuccessfulRequests: true,
+      keyGenerator: req => {
+        try {
+          const { familyId } = tokenService.verifyRefreshToken(req.cookies.refreshToken);
+          return 'family:' + familyId;
+        } catch {
+          return ipKeyGenerator(req.ip ?? 'unknown', 56);
+        }
+      },
+      message: 'Too many failed session renewals. Please wait before trying again.',
+    });
+
+export const refreshRateLimiter: RequestHandler = (req, res, next) => {
+  if (!req.cookies?.refreshToken) return next();
+  return rotationAttempts(req, res, next);
+};
 
 /**
  * Rate limiter for the Stripe webhook endpoint.
