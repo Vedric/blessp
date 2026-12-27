@@ -17,6 +17,20 @@ if (process.env.NODE_ENV !== 'test') throw new Error('Run through scripts/test-e
 fs.rmSync(path.join(output, 'summary.json'), { force: true });
 const log = fs.openSync(path.join(output, 'server.log'), 'w');
 const server = spawn(process.execPath, ['scripts/start-e2e.cjs'], { cwd: root, env: process.env, stdio: ['ignore', log, log] });
+async function waitForDebugPort(profile) {
+  // Playwright can connect through its pipe before Chromium writes the port.
+  const file = path.join(profile, 'DevToolsActivePort');
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      const [port, endpoint] = (await fs.promises.readFile(file, 'utf8')).split(/\r?\n/);
+      if (endpoint?.startsWith('/devtools/browser/') && Number(port) > 0) return Number(port);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+    await delay(50);
+  }
+  throw new Error('Chromium did not publish its DevTools port within five seconds.');
+}
 async function auditRoute(route, mobile, key) {
   // Give each measurement its own browser process and profile: trace recording,
   // renderer state and caches must not leak from the previous route.
@@ -26,7 +40,7 @@ async function auditRoute(route, mobile, key) {
     // Launch through Playwright; chrome-launcher otherwise converts Linux
     // profile paths to Windows paths under WSL.
     chrome = await chromium.launchPersistentContext(chromeProfile, { headless: true, executablePath: process.env.CHROME_PATH || chromium.executablePath(), args: ['--remote-debugging-port=0', '--no-sandbox', '--disable-dev-shm-usage'] });
-    const debugPort = Number(fs.readFileSync(path.join(chromeProfile, 'DevToolsActivePort'), 'utf8').split('\n')[0]);
+    const debugPort = await waitForDebugPort(chromeProfile);
     const options = { port: debugPort, output: ['html', 'json'], logLevel: 'error', onlyCategories: ['performance', 'accessibility', 'best-practices', 'seo'] };
     const result = await lighthouse(`http://127.0.0.1:3107${route}`, options, mobile ? undefined : desktopConfig);
     if (!result) throw new Error(`Lighthouse returned no result for ${key}`);

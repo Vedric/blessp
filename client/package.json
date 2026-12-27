@@ -18,7 +18,7 @@
     "@stripe/react-stripe-js": "^3.10.0",
     "@stripe/stripe-js": "^5.10.0",
     "framer-motion": "^12.5.0",
-    "i18next": "^25.8.18",
+    "i18next": "^26.7.2",
     "i18next-browser-languagedetector": "^8.2.1",
     "lucide-react": "^0.477.0",
     "react": "^19.1.0",
@@ -30,7 +30,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",
     "@eslint/js": "^9.17.0",
-    "@playwright/test": "1.64.0-alpha-2026-09-26",
+    "@playwright/test": "1.66.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.4.1",

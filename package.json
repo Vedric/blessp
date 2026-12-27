@@ -26,8 +26,8 @@
     "test:load": "node scripts/load-commerce.cjs"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2",
-    "lighthouse": "13.4.1",
-    "sharp": "0.35.4"
+    "concurrently": "^9.2.5",
+    "lighthouse": "13.9.1",
+    "sharp": "0.35.6"
   }
 }

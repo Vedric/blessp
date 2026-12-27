@@ -56,7 +56,7 @@ export const OrderQuerySchema = z.object({
 
 export const UpdateOrderStatusSchema = z.object({
   status: z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], {
-    required_error: 'A valid order status is required.',
+    error: 'A valid order status is required.',
   }),
   note: z.string().max(500).trim().optional(),
 }).strict();
