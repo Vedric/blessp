@@ -82,14 +82,14 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
           />
           <motion.div
             ref={panel} role="dialog" aria-modal="true" aria-label={t('searchOverlay.title')} tabIndex={-1}
-            className="fixed inset-x-0 top-0 z-50 bg-white shadow-2xl"
+            className="fixed inset-x-0 top-0 z-50 max-h-[100dvh] overflow-y-auto overscroll-contain bg-white shadow-2xl [overflow-wrap:anywhere]"
             initial={{ y: '-100%' }}
             animate={{ y: 0 }}
             exit={{ y: '-100%' }}
             transition={{ duration: 0.35, ease: [0.19, 1, 0.22, 1] }}
           >
-            <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-              <div className="flex items-center justify-between mb-6">
+            <div className="mx-auto max-w-3xl px-4 py-[min(2rem,4dvh)] sm:px-6">
+              <div className="flex items-center justify-between mb-[min(1.5rem,3dvh)]">
                 <span className="text-xs font-medium tracking-[0.2em] text-neutral-500 uppercase">
                   {t('searchOverlay.title')}
                 </span>
@@ -119,7 +119,7 @@ export function SearchOverlay({ isOpen, onClose }: SearchOverlayProps) {
 
               {/* Quick results */}
               {query.trim() && (
-                <div className="mt-6 max-h-[50vh] overflow-y-auto">
+                <div className="mt-[min(1.5rem,3dvh)]">
                   {isSearching ? (
                     <div className="space-y-3">
                       {Array.from({ length: 3 }).map((_, i) => (

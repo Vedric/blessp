@@ -15,9 +15,9 @@ afterAll(teardownTestDatabase);
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const shipping = { firstName: 'Marie', lastName: 'Test', addressLine1: '1 Rue Test', city: 'Montreal', postalCode: 'H2X1Y4', province: 'QC', country: 'CA' };
 async function product() { return prisma.product.create({ data: { name: 'API test', price: 5995, category: 'Hoodies', sizes: ['M'], colors: ['Black'], variants: { create: { size: 'M', color: 'Black', stock: 20 } } } }); }
-async function guestOrder() {
+async function guestOrder(quantity = 1) {
   const p = await product();
-  const res = await request(app).post('/api/v1/orders/guest').send({ ...shipping, email: 'guest@example.com', checkoutKey: crypto.randomUUID(), billingAddress: { ...shipping, city: 'Paris', country: 'FR' }, items: [{ productId: p.id, size: 'M', color: 'Black', quantity: 1 }] }).expect(201);
+  const res = await request(app).post('/api/v1/orders/guest').send({ ...shipping, email: 'guest@example.com', checkoutKey: crypto.randomUUID(), billingAddress: { ...shipping, city: 'Paris', country: 'FR' }, items: [{ productId: p.id, size: 'M', color: 'Black', quantity }] }).expect(201);
   return res.body.data;
 }
 
@@ -95,6 +95,12 @@ describe('Customer and administrator HTTP contracts', () => {
     const result = await request(app).get('/api/v1/analytics/top-products').set(bearer(admin.accessToken)).expect(200);
     expect(result.body.data).toHaveLength(1);
     expect(result.body.data[0].totalRevenueCents).toBe(Math.round(3995 * (1 - 1000 / 4990)));
+  });
+  it('reports units sold instead of the number of variant rows in recent orders', async () => {
+    const admin = await createAdminUser();
+    const order = await guestOrder(3);
+    const response = await request(app).get('/api/v1/analytics/recent-orders?limit=5').set(bearer(admin.accessToken)).expect(200);
+    expect(response.body.data).toEqual([expect.objectContaining({ id: order.id, itemCount: 3 })]);
   });
   it('reports net revenue and completed orders, with separate shipping and billing snapshots', async () => {
     const admin = await createAdminUser(); const order = await guestOrder();

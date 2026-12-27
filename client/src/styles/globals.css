@@ -51,6 +51,67 @@
 }
 
 @layer components {
+  .store-header {
+    container-type: inline-size;
+  }
+  .store-navigation {
+    padding-inline: clamp(4px, 10cqw - 28px, 2rem);
+  }
+  .store-action {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+  }
+  .store-brand {
+    /* Keep all five controls accessible on narrow screens. */
+    font-size: clamp(12px, (100cqw - 236px) / 5.8, 1.25rem);
+  }
+  .store-links nav, .store-preferences {
+    display: none;
+  }
+  @container (min-width: 24rem) {
+    .store-tools { gap: 2px; }
+  }
+  /* Use available space in text units, including enlarged browser fonts. */
+  @container (min-width: 48rem) {
+    .store-navigation { padding-inline: clamp(1rem, 12cqw - 5rem, 4rem); }
+    .store-links, .store-tools { flex: 1 0 0; }
+    .store-links > button { display: none; }
+    .store-links nav, .store-preferences { display: flex; }
+    .store-preferences { gap: .25rem; margin-right: .5rem; }
+    .store-brand { font-size: 1.5rem; }
+  }
+
+  .shop-page, .store-footer { container-type: inline-size; }
+  .collection-categories { display: flex; }
+  .toolbar-categories, .toolbar-count { display: none; }
+  @container (min-width: 52rem) {
+    .toolbar-categories { display: flex; }
+    .collection-categories { display: none; }
+  }
+  @container (min-width: 60rem) {
+    .toolbar-count { display: block; }
+  }
+  .shop-products {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8.25rem, 30%)), 1fr));
+  }
+  .featured-products {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, 45%)), 1fr));
+  }
+  /* Preserve the four-column limit, even with a larger catalogue. */
+  @media (min-width: 1024px) {
+    .featured-products {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, max(12rem, 22%)), 1fr));
+    }
+  }
+  @container (min-width: 64rem) {
+    .store-footer .footer-columns { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
   .campaign-hero {
     position: relative;
     isolation: isolate;

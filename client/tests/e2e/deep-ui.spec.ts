@@ -167,6 +167,69 @@ for (const [name, viewport, touch] of [
   } finally { await context.close(); }
 });
 
+test('the filled cart keeps quantity, price and checkout usable in landscape with larger text', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await addProduct(page);
+  await page.goto('/shop');
+  await page.getByRole('banner').getByRole('button', { name: 'Cart', exact: true }).click();
+  const cart = page.getByRole('dialog');
+  const more = cart.getByRole('button', { name: 'Increase quantity' });
+  await expect(more).toBeVisible();
+  await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
+  const overflowing = () => cart.evaluate(panel => [panel, ...panel.querySelectorAll('li, ul, li > div, a')]
+    .filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1)
+    .map(node => [node.tagName, node.scrollWidth - node.clientWidth]));
+  expect(await overflowing()).toEqual([]);
+  await page.setViewportSize({ width: 667, height: 320 });
+  await more.scrollIntoViewIfNeeded();
+  await expect(more).toBeInViewport({ ratio: 1 });
+  await more.click();
+  await expect(cart.getByRole('listitem')).toContainText('179.98');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('blessp_guest_cart')!)[0].quantity)).toBe(2);
+  const checkout = cart.getByRole('link', { name: 'Checkout' });
+  await checkout.scrollIntoViewIfNeeded();
+  await expect(checkout).toBeInViewport({ ratio: 1 });
+  await expect(checkout.getByRole('button')).toHaveCount(0);
+  await checkout.click();
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(cart).toHaveCount(0);
+  await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+});
+
+test('signed-in account menu respects text size, keyboard and landscape height', async ({ page }) => {
+  const email = uniqueEmail();
+  await registration(page, email);
+  await confirm(page, await tokenFor(email));
+  await login(page, email);
+  await page.goto('/profile');
+  await expect(page.locator('main')).toContainText(email);
+  const header = page.getByRole('banner');
+  const account = header.getByRole('button', { name: 'Account', exact: true });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
+  await account.click();
+  const profile = header.getByRole('link', { name: /my profile/i });
+  await expect(profile).toBeInViewport({ ratio: 1 });
+  await expect(account).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Tab');
+  await expect(profile).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(profile).toHaveCount(0);
+  await expect(account).toBeFocused();
+  await account.click();
+  await page.setViewportSize({ width: 667, height: 320 });
+  const signOut = header.getByRole('button', { name: 'Sign Out' });
+  await signOut.scrollIntoViewIfNeeded();
+  await expect(signOut).toBeInViewport({ ratio: 1 });
+  const revoked = page.waitForResponse(response => response.url().endsWith('/auth/logout') && response.request().method() === 'POST');
+  await signOut.click();
+  await expect(page).toHaveURL(/\/signin$/);
+  expect((await revoked).ok()).toBe(true);
+  await expect(page.locator('main')).not.toContainText(email);
+  await page.goto('/profile');
+  await expect(page).toHaveURL(/\/signin/);
+});
+
 test('a UI-created address fills checkout and another account cannot inherit the member cart', async ({ page }) => {
   test.setTimeout(60000); await page.setViewportSize({ width: 360, height: 740 });
   const email = uniqueEmail(); await registration(page, email); await confirm(page, await tokenFor(email)); await login(page, email);
@@ -207,7 +270,7 @@ test('all password strength states and invalid signup fields remain accessible',
 
 test('language and currency dropdowns expose their state and restore keyboard focus on Escape', async ({ page }) => {
   await page.goto('/shop');
-  for (const label of ['Select language', 'Select currency']) {
+  for (const label of ['EN · Select language', 'CAD · Select currency']) {
     const trigger = page.getByRole('button', { name: label, exact: true }); await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await trigger.click(); await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Tab'); await page.keyboard.press('Escape'); await expect(trigger).toHaveAttribute('aria-expanded', 'false'); await expect(trigger).toBeFocused();

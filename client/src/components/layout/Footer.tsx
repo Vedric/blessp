@@ -94,12 +94,12 @@ export function Footer() {
   };
 
   return (
-    <footer className="border-t border-neutral-800 bg-[#141510]">
+    <footer className="store-footer border-t border-neutral-800 bg-[#141510] [overflow-wrap:anywhere]">
       <div
         className="container-page py-16 md:py-20"
       >
         {/* Main footer grid */}
-        <div className="grid gap-0 md:grid-cols-2 md:gap-12 lg:grid-cols-4 lg:gap-16">
+        <div className="footer-columns grid grid-cols-1 gap-0 md:grid-cols-2 md:gap-12">
           {/* Brand column */}
           <div className="mb-8 md:mb-0">
             <Link
@@ -171,8 +171,8 @@ export function Footer() {
               </p>
               <form onSubmit={handleSubscribe} className="mt-4" aria-busy={submitting}>
                 <label className="sr-only" htmlFor={emailId}>{t('common.email')}</label>
-                <div className="flex gap-0">
-                  <div className="relative min-w-0 flex-1">
+                <div className="flex flex-wrap gap-y-2">
+                  <div className="relative min-w-0 flex-[1_1_11rem]">
                     <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
                     <input
                       id={emailId}
@@ -188,7 +188,7 @@ export function Footer() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="h-11 bg-[#a07a52] px-5 text-xs font-medium tracking-widest text-neutral-950 uppercase transition-colors hover:bg-[#b89a6f]"
+                    className="min-h-11 flex-auto bg-[#a07a52] px-5 text-xs font-medium tracking-widest text-neutral-950 uppercase transition-colors hover:bg-[#b89a6f]"
                   >
                     {submitting ? t('common.loading') : t('footer.join')}
                   </button>

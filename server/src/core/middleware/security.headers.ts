@@ -15,6 +15,7 @@ const CSP_DIRECTIVES: Array<[string, string]> = [
     [
       "'self'",
       'https://js.stripe.com',
+      'https://*.js.stripe.com',
       'https://accounts.google.com',
       'https://appleid.cdn-apple.com',
     ].join(' '),
@@ -23,6 +24,7 @@ const CSP_DIRECTIVES: Array<[string, string]> = [
     'frame-src',
     [
       'https://js.stripe.com',
+      'https://*.js.stripe.com',
       'https://hooks.stripe.com',
       'https://accounts.google.com',
       'https://appleid.apple.com',
@@ -33,13 +35,14 @@ const CSP_DIRECTIVES: Array<[string, string]> = [
     [
       "'self'",
       'https://api.stripe.com',
+      'https://accounts.google.com/gsi/',
       'https://oauth2.googleapis.com',
       'https://www.googleapis.com',
       'https://appleid.apple.com',
     ].join(' '),
   ],
   ['img-src', "'self' data: blob: https:"],
-  ['style-src', "'self' 'unsafe-inline' https://fonts.googleapis.com"],
+  ['style-src', "'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style"],
   ['font-src', "'self' data: https://fonts.gstatic.com"],
   ['object-src', "'none'"],
   ['base-uri', "'self'"],

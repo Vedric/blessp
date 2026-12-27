@@ -74,7 +74,7 @@ async function inspectRoutes(page: Page, info: TestInfo, routes: string[]) {
     await expect(page.locator('main')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Something went wrong', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Dev tools', exact: true })).toHaveCount(0);
-    const brokenImages = await page.locator('img').evaluateAll(images => images.filter(img => img.getBoundingClientRect().width > 0 && (!img.complete || img.naturalWidth === 0)).map(img => img.getAttribute('src')));
+    const brokenImages = await page.locator('img').evaluateAll(images => images.filter(img => img instanceof HTMLImageElement && img.getBoundingClientRect().width > 0 && (!img.complete || img.naturalWidth === 0)).map(img => img.getAttribute('src')));
     const screenshot = info.outputPath(`${route.replace(/[^a-z0-9]/gi, '_') || 'home'}.png`);
     await page.screenshot({ path: screenshot, fullPage: true });
     await info.attach(route, { path: screenshot, contentType: 'image/png' });
@@ -188,4 +188,73 @@ test('loyalty redemption produces a real coupon and consumes the correct balance
   const coupon = await db.coupon.findFirstOrThrow({ where: { userId: user.id } });
   await expect(page.getByRole('status')).toContainText(coupon.code);
   expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).loyaltyPoints).toBe(0);
+});
+
+test.describe('mobile dashboard', () => {
+  test.use({ viewport: { width: 320, height: 568 }, timezoneId: 'America/Toronto', hasTouch: true });
+
+  test('French order details, chart periods and UTC dates stay readable on rotation', async ({ page }) => {
+    const user = await member(true);
+    await login(page, user.email);
+    await page.evaluate(() => localStorage.setItem('preferred_currency', 'EUR'));
+    await page.route('**/analytics/recent-orders?*', route => route.fulfill({ json: { data: [{
+      id: 'fixture', customerName: 'Boutique Montréal', totalCents: 12345678,
+      status: 'refunded', itemCount: 12, createdAt: '2026-03-10T18:00:00Z',
+    }] } }));
+    await page.route('**/analytics/revenue?*', route => {
+      const days = parseInt(new URL(route.request().url()).searchParams.get('period')!, 10);
+      return route.fulfill({ json: { data: Array.from({ length: days }, (_, i) => ({
+        date: new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+        revenueCents: i === 0 ? 2400 : i === 1 ? 1200 : 0, orderCount: i < 2 ? 1 : 0,
+      })) } });
+    });
+    await page.goto('/admin?lng=fr');
+    const customer = page.getByText('Boutique Montréal', { exact: true });
+    await expect(customer).toBeVisible();
+    await expect(page.getByText('Remboursée', { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await expect(page.getByText('$123,456.78 CAD', { exact: true })).toBeVisible();
+    await expect(page.getByText(/incluent la livraison et les taxes/)).toBeVisible();
+    await expect(page.locator('main a[href="/admin/reviews"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Supprimer l'avis/ })).toHaveCount(0);
+    for (const [days, width, height] of [[30, 320, 568], [90, 667, 320], [7, 320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const period = page.getByRole('button', { name: days + ' jours', exact: true });
+      if (days !== 30) await period.tap();
+      await expect(period).toHaveAttribute('aria-pressed', 'true');
+      const chart = page.locator('[data-revenue-day]');
+      await expect(chart).toHaveCount(days);
+      const heights = await chart.evaluateAll(bars => bars.map(b => b.getBoundingClientRect().height));
+      expect(heights[0]).toBeGreaterThan(50);
+      expect(heights[1]).toBeCloseTo(heights[0] / 2, 0);
+      expect(heights[2]).toBe(0);
+      await page.getByText('Détail par jour (UTC)', { exact: true }).tap();
+      const table = page.getByRole('table');
+      await expect(table.getByRole('row')).toHaveCount(days + 1);
+      const first = table.getByRole('row').nth(1);
+      await expect(first).toContainText(/1\s+janv/i);
+      await expect(first).toContainText('$24.00 CAD');
+      expect(await customer.evaluate(el => el.clientWidth > 100 && el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  });
+
+  test('temporarily unavailable sales are not shown as zero or empty orders', async ({ page }) => {
+    const user = await member(true); await login(page, user.email);
+    let unavailable = true;
+    await page.route('**/analytics/**', route => unavailable ? route.fulfill({ status: 503, json: {} }) : route.continue());
+    await page.goto('/admin');
+    const retries = page.getByRole('button', { name: /Try again/ });
+    await expect(retries).toHaveCount(4);
+    await expect(page.locator('main')).not.toContainText('No orders yet');
+    await expect(page.locator('main')).not.toContainText('$0.00');
+    unavailable = false;
+    for (let count = 4; count > 0; count--) {
+      await retries.first().click();
+      await expect(retries).toHaveCount(count - 1);
+    }
+    await expect(page.getByRole('button', { name: '30 days' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('heading', { name: 'Recent Orders' })).toBeVisible();
+  });
 });

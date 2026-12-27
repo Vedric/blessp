@@ -9,6 +9,7 @@ import lighthouse from 'lighthouse';
 import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 import { saveTrace, saveDevtoolsLog } from 'lighthouse/core/lib/asset-saver.js';
 const require = createRequire(import.meta.url);
+const { measure } = require('./lighthouse-trace.cjs');
 const { chromium } = require('../client/node_modules/@playwright/test');
 const root = path.resolve(import.meta.dirname, '..');
 const output = path.join(root, 'artifacts/lighthouse');
@@ -31,7 +32,7 @@ async function waitForDebugPort(profile) {
   }
   throw new Error('Chromium did not publish its DevTools port within five seconds.');
 }
-async function auditRoute(route, mobile, key) {
+async function auditRoute(url, mobile, key) {
   // Give each measurement its own browser process and profile: trace recording,
   // renderer state and caches must not leak from the previous route.
   const chromeProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'blessp-lighthouse-'));
@@ -42,7 +43,7 @@ async function auditRoute(route, mobile, key) {
     chrome = await chromium.launchPersistentContext(chromeProfile, { headless: true, executablePath: process.env.CHROME_PATH || chromium.executablePath(), args: ['--remote-debugging-port=0', '--no-sandbox', '--disable-dev-shm-usage'] });
     const debugPort = await waitForDebugPort(chromeProfile);
     const options = { port: debugPort, output: ['html', 'json'], logLevel: 'error', onlyCategories: ['performance', 'accessibility', 'best-practices', 'seo'] };
-    const result = await lighthouse(`http://127.0.0.1:3107${route}`, options, mobile ? undefined : desktopConfig);
+    const result = await lighthouse(url, options, mobile ? undefined : desktopConfig);
     if (!result) throw new Error(`Lighthouse returned no result for ${key}`);
     // Keep failed recordings too. Throwing before saving erased the evidence
     // needed to diagnose the CI's NO_NAVSTART instrumentation failure.
@@ -50,7 +51,6 @@ async function auditRoute(route, mobile, key) {
     fs.writeFileSync(path.join(output, `${key}.json`), result.report[1]);
     if (result.artifacts.Trace) await saveTrace(result.artifacts.Trace, path.join(output, `${key}.trace.json`));
     if (result.artifacts.DevtoolsLog) await saveDevtoolsLog(result.artifacts.DevtoolsLog, path.join(output, `${key}.devtoolslog.json`));
-    if (result.lhr.runtimeError) throw new Error(`Lighthouse failed for ${key}: ${result.lhr.runtimeError.message}`);
     return result;
   } finally {
     try { await chrome?.close(); } finally { fs.rmSync(chromeProfile, { recursive: true, force: true }); }
@@ -68,7 +68,13 @@ try {
   const results = [];
   for (const [route, mobile] of [['/', false], ['/shop', false], ['/signin', false], ['/', true]]) {
     const key = `${route === '/' ? 'home' : route.slice(1)}-${mobile ? 'mobile' : 'desktop'}`;
-    const result = await auditRoute(route, mobile, key);
+    const url = 'http://127.0.0.1:3107' + route;
+    const result = await measure(url, () => auditRoute(url, mobile, key), () => {
+      console.warn('Incomplete Chromium trace for ' + key + ' (NO_NAVSTART). Keeping it and recording once more.');
+      for (const suffix of ['html', 'json', 'trace.json', 'devtoolslog.json']) {
+        fs.renameSync(path.join(output, key + '.' + suffix), path.join(output, key + '.incomplete.' + suffix));
+      }
+    });
     const scores = Object.fromEntries(Object.entries(result.lhr.categories).map(([name, value]) => [name, Math.round(value.score * 100)]));
     const row = { page: key, ...scores, lcpMs: Math.round(result.lhr.audits['largest-contentful-paint'].numericValue), cls: result.lhr.audits['cumulative-layout-shift'].numericValue };
     results.push(row); console.log(JSON.stringify(row));

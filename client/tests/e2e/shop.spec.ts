@@ -9,20 +9,24 @@ test.describe('Shop', () => {
     await expect(shopPage.heading).toBeVisible();
   });
 
-  test('displays products or empty state after loading', async ({ page }) => {
+  test('the seeded collection shows actual products', async ({ page }) => {
     const shopPage = new ShopPage(page);
     await shopPage.navigate();
-    await shopPage.waitForProductsLoaded();
+    await expect(shopPage.emptyState).toHaveCount(0);
+    await expect(shopPage.productCards.first()).toBeVisible();
+    await expect(shopPage.productCards.first().getByRole('link')).toHaveAttribute('href', /^\/products\/.+/);
+  });
 
-    // Either products or the empty state should be visible
-    const productCount = await shopPage.getProductCount();
-    if (productCount > 0) {
-      await expect(shopPage.productCards.first()).toBeVisible();
-    } else {
-      // The empty state should be displayed
-      const emptyMessage = page.locator('h3');
-      await expect(emptyMessage).toBeVisible();
-    }
+  test('an empty category offers a way back to actual products', async ({ page }) => {
+    const shopPage = new ShopPage(page);
+    await shopPage.navigate('?category=missing-e2e-category');
+    await expect(shopPage.productCards).toHaveCount(0);
+    await expect(shopPage.emptyState).toBeVisible();
+    await shopPage.collection.getByRole('button', { name: 'View All Products' }).click();
+    await expect(page).toHaveURL('/shop');
+    await shopPage.waitForProductsLoaded();
+    await expect(shopPage.productCards.first()).toBeVisible();
+    await expect(shopPage.emptyState).toHaveCount(0);
   });
 
   test('category filter buttons are visible on desktop', async ({ page }) => {
@@ -52,20 +56,15 @@ test.describe('Shop', () => {
   test('product detail page loads when clicking a product', async ({ page }) => {
     const shopPage = new ShopPage(page);
     await shopPage.navigate();
-    await shopPage.waitForProductsLoaded();
-
-    const productCount = await shopPage.getProductCount();
-    if (productCount === 0) {
-      test.skip();
-      return;
-    }
-
-    await shopPage.clickFirstProduct();
-    await expect(page).toHaveURL(/\/products\/.+/);
-
-    // Product detail page should have a heading
-    const productHeading = page.locator('h1');
-    await expect(productHeading).toBeVisible();
+    const card = shopPage.productCards.filter({ has: page.getByRole('heading', { name: 'Ocean Blue Hoodie', exact: true }) });
+    await expect(card).toBeVisible();
+    const name = await card.getByRole('heading').innerText();
+    const link = card.getByRole('link');
+    const href = await link.getAttribute('href');
+    expect(href).toMatch(/^\/products\/.+/);
+    await link.click();
+    await expect(page).toHaveURL(href!);
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
   });
 
   test('search page loads when navigating to /search', async ({ page }) => {

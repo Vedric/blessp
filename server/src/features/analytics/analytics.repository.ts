@@ -135,9 +135,7 @@ export class AnalyticsRepository {
             email: true,
           },
         },
-        _count: {
-          select: { items: true },
-        },
+        items: { select: { quantity: true } },
       },
     });
 
@@ -150,7 +148,7 @@ export class AnalyticsRepository {
       totalCents: order.totalCents,
       discountCents: order.discountCents,
       status: order.status,
-      itemCount: order._count.items,
+      itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
       createdAt: order.createdAt.toISOString(),
     }));
   }

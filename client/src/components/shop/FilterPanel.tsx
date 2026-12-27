@@ -88,7 +88,7 @@ export function FilterPanel({ filters: committedFilters, filtersData, onFiltersC
     // catalogue and toolbar do not move when a slower response arrives.
     return mode === 'desktop'
       ? <div aria-hidden="true" className="hidden w-60 flex-shrink-0 lg:block" />
-      : <button type="button" disabled aria-busy="true" className="flex items-center gap-2 text-xs font-medium tracking-wider text-neutral-600 uppercase lg:hidden"><SlidersHorizontal className="h-4 w-4" />{t('filters.title')}</button>;
+      : <button type="button" disabled aria-busy="true" className="flex min-h-[44px] items-center gap-2 text-xs font-medium tracking-wider text-neutral-600 uppercase lg:hidden"><SlidersHorizontal className="h-4 w-4" />{t('filters.title')}</button>;
   }
 
   const filterContent = (
@@ -188,9 +188,10 @@ export function FilterPanel({ filters: committedFilters, filtersData, onFiltersC
             {[...filtersData.sizes].sort(compareSizes).map((size) => (
               <button
                 key={size}
+                aria-pressed={filters.sizes.includes(size)}
                 onClick={() => toggleSize(size)}
                 className={cn(
-                  'flex h-10 min-w-[3rem] items-center justify-center border px-3 text-xs font-medium transition-colors',
+                  'flex min-h-[44px] min-w-[3rem] items-center justify-center border px-3 text-xs font-medium transition-colors',
                   filters.sizes.includes(size)
                     ? 'border-neutral-900 bg-neutral-900 text-white'
                     : 'border-neutral-200 text-neutral-600 hover:border-neutral-400',
@@ -220,7 +221,7 @@ export function FilterPanel({ filters: committedFilters, filtersData, onFiltersC
       {/* Mobile trigger */}
       {mode === 'mobile' && <button
         onClick={() => setMobileOpen(true)}
-        className="flex items-center gap-2 text-xs font-medium tracking-wider text-neutral-600 uppercase lg:hidden"
+        className="flex min-h-[44px] items-center gap-2 text-xs font-medium tracking-wider text-neutral-600 uppercase lg:hidden"
       >
         <SlidersHorizontal className="h-4 w-4" />
         {t('filters.title')}
@@ -262,13 +263,13 @@ export function FilterPanel({ filters: committedFilters, filtersData, onFiltersC
               exit={{ x: '-100%' }}
               transition={{ duration: 0.35, ease: [0.19, 1, 0.22, 1] }}
             >
-              <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-5">
+              <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-2">
                 <h2 className="text-xs font-medium tracking-[0.2em] text-neutral-900 uppercase">
                   {t('filters.title')}
                 </h2>
                 <button
                   onClick={closePanel} aria-label={t('common.close')}
-                  className="text-neutral-500 hover:text-neutral-900"
+                  className="flex h-[44px] w-[44px] items-center justify-center text-neutral-500 hover:text-neutral-900"
                 >
                   <X size={20} />
                 </button>
@@ -279,7 +280,7 @@ export function FilterPanel({ filters: committedFilters, filtersData, onFiltersC
               <div className="border-t border-neutral-100 p-4">
                 <button
                   onClick={() => setMobileOpen(false)}
-                  className="w-full bg-neutral-900 py-3 text-xs font-medium tracking-widest text-white uppercase transition-colors hover:bg-[#a07a52] hover:text-neutral-950"
+                  className="min-h-[44px] w-full bg-neutral-900 py-3 text-xs font-medium tracking-widest text-white uppercase transition-colors hover:bg-[#a07a52] hover:text-neutral-950"
                 >
                   {t('filters.showResults')}
                 </button>

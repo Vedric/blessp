@@ -36,6 +36,22 @@ test('editorial collection links open the matching catalogue and home size guide
   await expect(page.getByRole('button', { name: 'Hoodies', exact: true })).toHaveClass(/bg-neutral-900/);
 });
 
+for (const language of ['fr', 'en']) test('visible labels are part of accessible names in ' + language, async ({ page }) => {
+  await preferences(page, language);
+  for (const route of ['/', '/shop']) {
+    await page.goto(route);
+    const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Ocean Blue Hoodie', exact: true }) });
+    await expect(card).toBeVisible();
+    const results = await new AxeBuilder({ page }).include('header').include('main')
+      .withRules(['label-content-name-mismatch']).analyze();
+    expect(results.violations.flatMap(issue => issue.nodes.map(node => node.target))).toEqual([]);
+    const name = await card.getByRole('heading').innerText();
+    const price = await card.locator('p').innerText();
+    expect(price).toBe('$89.99');
+    await expect(card.getByRole('link')).toHaveAccessibleName(name + ' ' + price);
+  }
+});
+
 test('home featured products recover from an outage without losing collection navigation', async ({ page }) => {
   await page.route('**/api/v1/products/featured', route => route.fulfill({ status: 503, json: { error: { message: 'Synthetic outage' } } }));
   await page.goto('/'); await expect(page.getByRole('alert')).toContainText('Unable to load products');
@@ -156,15 +172,16 @@ for (const language of ['en', 'fr']) test(`product gallery supports thumbnails, 
 
 test('search reaches results beyond the first 24 and restores pagination through history', async ({ page }) => {
   const product = await sample(page);
+  const price = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(product.price / 100);
   await page.route('**/api/v1/products?*', route => {
     const params = new URL(route.request().url()).searchParams; const current = Number(params.get('page') || 1);
-    const data = Array.from({ length: current === 3 ? 2 : 24 }, (_, index) => ({ ...product, id: crypto.randomUUID(), name: `Result ${(current - 1) * 24 + index + 1}` }));
+    const data = Array.from({ length: current === 3 ? 2 : 24 }, (_, index) => ({ ...product, hasLowStock: false, id: crypto.randomUUID(), name: `Result ${(current - 1) * 24 + index + 1}` }));
     return route.fulfill({ json: { data, pagination: { page: current, perPage: 24, totalItems: 50, totalPages: 3 } } });
   });
   await page.goto('/search?q=example'); await expect(page.getByRole('article')).toHaveCount(24);
   await page.getByRole('button', { name: 'Page 2', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Result 25', exact: true })).toBeVisible(); await expect(page).toHaveURL(/q=example&page=2/);
-  await page.goBack(); await expect(page.getByRole('link', { name: 'Result 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Result 25 ' + price, exact: true })).toBeVisible(); await expect(page).toHaveURL(/q=example&page=2/);
+  await page.goBack(); await expect(page.getByRole('link', { name: 'Result 1 ' + price, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Page 3', exact: true }).click(); await expect(page.getByRole('article')).toHaveCount(2);
   await page.getByRole('textbox', { name: 'Search our collection...' }).fill('new query');
   await expect(page).toHaveURL(/q=new\+query$/); await expect(page.getByRole('article')).toHaveCount(24);
@@ -207,9 +224,11 @@ test('missing inventory cannot be purchased and a stock outage can be retried', 
 
 test('product cards retain a usable link and price when an image is unavailable', async ({ page }) => {
   const product = await sample(page);
-  await page.route('**/api/v1/products/featured', route => route.fulfill({ json: { data: [{ ...product, picture: '/missing-experience-photo.png', images: [] }] } }));
+  await page.route('**/api/v1/products/featured', route => route.fulfill({ json: { data: [{ ...product, hasLowStock: true, picture: '/missing-experience-photo.png', images: [] }] } }));
   await page.goto('/'); await page.getByRole('article').first().scrollIntoViewIfNeeded(); await expect(page.getByText('Image unavailable', { exact: true })).toBeVisible();
-  await expect(page.getByRole('article').getByRole('link', { name: product.name, exact: true })).toBeVisible();
+  const price = new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(product.price / 100);
+  const linkName = ['Image unavailable', 'Low Stock', product.name, price].join(' ');
+  await expect(page.getByRole('article').getByRole('link', { name: linkName, exact: true })).toBeVisible();
   await expect(page.getByRole('article')).toContainText('$');
 });
 
