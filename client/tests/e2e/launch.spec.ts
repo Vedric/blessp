@@ -139,9 +139,7 @@ for (const [view, endpoint] of [
 ]) {
   test(`large page counts remain usable at 320 px on ${view} (pagination fixture)`, async ({ page }) => {
     await fixture(page); await page.setViewportSize({ width: 320, height: 740 });
-    const requested: string[] = [];
     await page.route(endpoint, async route => {
-      requested.push(new URL(route.request().url()).searchParams.get('page') ?? '1');
       const response = await route.fetch(); const body = await response.json();
       // Keep the real API data/authentication, simulate a catalogue with 1000 pages.
       body.pagination.totalPages = 1000; body.pagination.totalItems = 15000;
@@ -154,9 +152,15 @@ for (const [view, endpoint] of [
       const box = await button.boundingBox(); expect(Number(box!.width.toFixed(2))).toBeGreaterThanOrEqual(44); expect(Number(box!.height.toFixed(2))).toBeGreaterThanOrEqual(44);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    await pager.getByRole('button', { name: 'Page 1000', exact: true }).click();
-    await expect(pager.locator('[aria-current=page]')).toHaveText('1000'); await expect.poll(() => requested.includes('1000')).toBe(true);
-    await pager.getByRole('button', { name: 'Page 1', exact: true }).click(); await expect(pager.locator('[aria-current=page]')).toHaveText('1');
+    for (const number of ['1000', '1']) {
+      const response = page.waitForResponse(endpoint);
+      await pager.getByRole('button', { name: 'Page ' + number, exact: true }).click();
+      const received = await response;
+      expect(received.status()).toBe(200);
+      expect(new URL(received.url()).searchParams.get('page') ?? '1').toBe(number);
+      expect(await received.finished()).toBeNull();
+      await expect(pager.locator('[aria-current=page]')).toHaveText(number);
+    }
     expect(await pager.getByRole('button').count()).toBeLessThanOrEqual(5);
   });
 }

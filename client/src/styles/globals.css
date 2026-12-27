@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    /* Leave room for the fixed header when focusing a field or jumping to an anchor. */
+    scroll-padding-top: 5rem;
+  }
+
   /* Animate deliberate scroll actions only; native focus and route changes
      must settle immediately so controls stay under the pointer. */
   body {

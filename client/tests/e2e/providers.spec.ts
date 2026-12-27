@@ -77,7 +77,14 @@ async function prepareCheckout(page: Page, product?: { id: string }) {
   await page.getByRole('button', { name: 'Add to Cart', exact: true }).first().click(); await expect(page.getByText(/added to cart/i).first()).toBeVisible();
   await page.goto('/checkout'); await page.locator('#guest-email').fill(`paypal-browser-${crypto.randomUUID()}@example.com`);
   for (const [key, value] of Object.entries({ firstName: 'PayPal', lastName: 'Browser', addressLine1: '1 Test St', city: 'Ottawa', province: 'ON', postalCode: 'K1A 0B1' })) await page.locator(`#shipping-${key}`).fill(value);
-  await page.getByRole('radio', { name: 'PayPal', exact: true }).check();
+  const paypal = page.getByRole('radio', { name: 'PayPal', exact: true });
+  await paypal.evaluate(input => input.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await expect.poll(() => paypal.evaluate(input => {
+    const rect = input.getBoundingClientRect();
+    return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === input;
+  })).toBe(true);
+  await paypal.check();
+  await expect(paypal).toBeChecked();
 }
 async function checkout(page: Page) {
   await prepareCheckout(page);
