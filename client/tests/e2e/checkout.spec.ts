@@ -46,6 +46,67 @@ async function fillGuestShipping(page: Page, email: string): Promise<void> {
 
 }
 
+test('Canadian postal codes must match the shipping and billing region on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => {
+    localStorage.setItem('preferred_language', 'fr');
+    localStorage.setItem('blessp_cookie_consent', 'rejected');
+  });
+  await addSeededProductToCart(page);
+  await page.goto('/checkout');
+  await fillGuestShipping(page, GUEST_EMAIL);
+  const postal = page.locator('#shipping-postalCode');
+  const province = page.locator('#shipping-province');
+  const valid = (field: typeof postal) => field.evaluate((input: HTMLInputElement) => input.checkValidity());
+  await postal.click();
+  await expect(postal).toBeInViewport();
+  await postal.fill('k1a0b1');
+  expect(await valid(postal)).toBe(false);
+  await expect(postal).toHaveAccessibleDescription(/code postal.*province.*territoire/i);
+  await expect(postal).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#shipping-postalCode-error')).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  const steps = page.locator('main ol[aria-label]').filter({ has: page.locator('[aria-current=step]') });
+  await expect(steps.getByRole('listitem')).toHaveCount(3);
+  await expect(steps.locator('[aria-current=step]')).toContainText('Livraison');
+  for (const [width, height] of [[320, 640], [667, 320], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(w => innerWidth === w, width);
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    const boxes = await steps.getByRole('listitem').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()));
+    expect(boxes[0].left).toBeGreaterThanOrEqual(0);
+    expect(boxes[2].right).toBeLessThanOrEqual(width);
+    await expect(postal).toHaveAccessibleDescription(/code postal.*province.*territoire/i);
+  }
+  await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await province.fill('on');
+  expect(await valid(postal)).toBe(true);
+  await expect(postal).not.toHaveAttribute('aria-invalid', 'true');
+  await postal.fill('K1A 9Z9');
+  await expect(postal).toHaveAccessibleDescription(/confirmer la région/i);
+  expect(await valid(postal)).toBe(false);
+  await province.fill('NU');
+  await postal.fill('X0E 0A0');
+  expect(await valid(postal)).toBe(false);
+  await postal.fill('X0A 0H0');
+  expect(await valid(postal)).toBe(true);
+  await page.getByRole('checkbox', { name: /facturation/i }).click();
+  const billing = page.locator('#billing-postalCode');
+  await page.locator('#billing-province').fill('BC');
+  await billing.fill('H2X 1Y4');
+  expect(await valid(billing)).toBe(false);
+  expect(await valid(postal)).toBe(true);
+  await page.locator('#billing-country').selectOption('FR');
+  await billing.fill('75001');
+  expect(await valid(billing)).toBe(true);
+  await expect(page.locator('#billing-postalCode-error')).toHaveCount(0);
+  await page.locator('#billing-country').selectOption('CA');
+  await billing.fill('V6B 1A1');
+  expect(await valid(billing)).toBe(true);
+});
+
 test.describe('Checkout golden path', () => {
   test('guest adds a product, reaches checkout, and sees the shipping estimate', async ({ page }) => {
     await addSeededProductToCart(page);

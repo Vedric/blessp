@@ -110,6 +110,13 @@ test('saved addresses support edit, default selection and deletion on mobile', a
   const second = await db.address.create({ data: { ...address, addressLine1: '456 Second Street', userId: user.id } });
   await page.setViewportSize({ width: 390, height: 844 }); await login(page, user.email); await page.goto('/profile/addresses');
   await page.getByRole('button', { name: 'Edit 456 Second Street', exact: true }).click(); await page.locator('#field-city').fill('Quebec');
+  const postal = page.locator('#field-postalCode');
+  await postal.fill('K1A 0B1');
+  await expect(postal).toHaveAccessibleDescription(/postal code.*province.*territory/i);
+  await page.getByRole('button', { name: 'Save Address', exact: true }).click();
+  await expect(postal).toBeFocused();
+  expect((await db.address.findUniqueOrThrow({ where: { id: second.id } })).city).toBe('Montreal');
+  await postal.fill('G1R 5M1');
   await page.getByRole('button', { name: 'Save Address', exact: true }).click(); await expect(page.locator('main')).toContainText('Quebec');
   await page.getByRole('button', { name: 'Set as default address 456 Second Street', exact: true }).click();
   await expect.poll(async () => (await db.address.findUniqueOrThrow({ where: { id: second.id } })).isDefault).toBe(true);

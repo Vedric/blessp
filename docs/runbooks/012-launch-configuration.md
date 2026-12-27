@@ -16,6 +16,8 @@ Déployer les migrations dans l’ordre sur une base préalablement sauvegardée
 
 Le pays de facturation est indépendant du pays livré. Pour le lancement, la production exige exactement une destination, le Canada.
 
+Avant la mise à jour, vérifier les [codes postaux et provinces](../api.md#adresses-canadiennes) des commandes encore en attente. Laisser expirer ou annuler une réservation incohérente selon la procédure normale avant de recréer la commande. Vérifier le statut du paiement avant toute annulation. Une reprise conserve le montant de la commande initiale. Vérifier aussi les adresses de livraison auprès du transporteur.
+
 ## Règles fiscales de la boutique
 
 Appliquer la migration additive `20261227010000_order_tax_snapshot` avant la nouvelle version. Les commandes historiques gardent leur total. Aucun recalcul rétroactif des taxes n’est effectué.

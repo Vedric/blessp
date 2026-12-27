@@ -142,6 +142,16 @@ La table suivante est issue des opérations documentées dans OpenAPI. Consulter
 
 Ces routes exigent un administrateur. Les PUT de variantes (préfixes `/products` et `/admin/products`) conservent les variantes omises et exigent désormais `expectedStock` pour chaque variante existante. Un conflit annule tout le lot. Les mouvements automatiques des commandes restent dans leur cycle transactionnel ; ils ne sont pas présentés comme des ajustements manuels. Voir [le guide d’exploitation des stocks](runbooks/011-inventory.md).
 
+## Adresses canadiennes
+
+Le serveur vérifie la concordance du code postal avec la province ou le territoire avant la réservation, la remise et le calcul des taxes. Cela vaut pour les commandes invitées et connectées, la facturation au Canada et les adresses enregistrées. Une modification partielle est vérifiée avec les champs conservés. Une incohérence renvoie HTTP 422 dans `error.fields.postalCode` ou `error.fields["billingAddress.postalCode"]`. Corriger le champ avant de soumettre à nouveau.
+
+La [première lettre](https://www.canadapost-postescanada.ca/cpc/en/support/articles/addressing-guidelines/postal-codes.page) identifie les provinces pour le courrier ordinaire. Les [préfixes des territoires](https://www.canadapost-postescanada.ca/scp/fr/soutien/sujet/normes-livraison/definitions-importantes.page) distinguent le Nunavut (X0A, X0B, X0C), les Territoires du Nord-Ouest (X0E, X0G, X1A) et le Yukon (Y0A, Y0B, Y1A).
+
+Le [courrier fédéral K1A](https://www.canada.ca/fr/secretariat-conseil-tresor/services/communications-gouvernementales/programme-federal-image-marque/manuel.html) peut viser deux provinces. La boutique reconnaît uniquement [K1A 0B1 en Ontario et K1A 0S5 au Québec](https://natural-resources.canada.ca/maps-tools-publications/maps/geographical-names-board-canada), ainsi que [K1A 0G3 au Québec](https://www.canada.ca/en/immigration-refugees-citizenship/services/canadian-passports/contact-passport-program.html). Un code K1A ou un préfixe territorial inconnu invite à contacter le support. Confirmer tout ajout auprès de Postes Canada avant de modifier `server/src/shared/canada-postal.ts` et ses tests.
+
+Le contrôle ne certifie ni l’existence du code ni la ville, la rue ou la possibilité de livrer un colis. Confirmer l’adresse de livraison avec le transporteur en cas de doute.
+
 ## Livraison et support
 
 - `GET /commerce/config` expose les destinations et frais configurés en CAD, sans cache. Une commande valide sa destination avant réservation et recalcule le tarif après remise. `locale` accepte `en` ou `fr` pour la confirmation.

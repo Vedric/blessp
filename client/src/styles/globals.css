@@ -60,6 +60,11 @@
     padding: min(1.25rem, 4dvh) min(2.5rem, 5vw);
     padding-bottom: max(env(safe-area-inset-bottom), min(1.25rem, 4dvh));
   }
+  .checkout-steps { container-type: inline-size; }
+  .checkout-step-label { @apply sr-only; }
+  @container (min-width: 40rem) {
+    .checkout-step-label { @apply not-sr-only; }
+  }
   .store-header {
     container-type: inline-size;
   }

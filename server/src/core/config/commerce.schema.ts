@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { provinces } from '../../shared/canada-postal';
+
+export { provinces };
 
 export const ShippingRateSchema = z.object({
   country: z.string().trim().regex(/^[A-Z]{2}$/, 'Use an uppercase two-letter country code.'),
@@ -20,7 +23,6 @@ export const ShippingRatesJsonSchema = z.string().transform((value, context) => 
   catch { context.addIssue({ code: z.ZodIssueCode.custom, message: 'SHIPPING_RATES_JSON must contain valid JSON.' }); return z.NEVER; }
 }).pipe(ShippingRatesSchema);
 
-export const provinces = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'] as const;
 const rule = z.strictObject({
   code: z.enum(['GST', 'HST', 'PST', 'RST', 'QST']),
   rateMilliPercent: z.number().int().positive().max(100000),

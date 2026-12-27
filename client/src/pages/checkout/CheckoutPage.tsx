@@ -617,12 +617,12 @@ export default function CheckoutPage() {
               ]}
             />
           </div>
-          {/* Step indicator */}
-          <div className="mb-12 flex items-center justify-center gap-4">
+          <ol aria-label={t('common.checkout')} className="checkout-steps mb-12 flex items-center justify-center gap-[min(1rem,2vw)]">
             {stepKeys.map((stepKey, i) => (
-              <div key={stepKey} className="flex items-center gap-4">
+              <li key={stepKey} aria-current={i === currentStep ? 'step' : undefined}
+                className="flex items-center gap-[min(1rem,2vw)]">
                 <div className="flex items-center gap-2">
-                  <div
+                  <div aria-hidden="true"
                     className={cn(
                       'flex h-8 w-8 items-center justify-center text-xs font-medium transition-colors',
                       i < currentStep
@@ -640,7 +640,7 @@ export default function CheckoutPage() {
                   </div>
                   <span
                     className={cn(
-                      'hidden text-xs font-medium tracking-widest uppercase sm:block',
+                      'checkout-step-label text-xs font-medium tracking-widest uppercase',
                       i <= currentStep ? 'text-neutral-900' : 'text-neutral-500',
                     )}
                   >
@@ -648,11 +648,11 @@ export default function CheckoutPage() {
                   </span>
                 </div>
                 {i < stepKeys.length - 1 && (
-                  <ChevronRight className="h-4 w-4 text-neutral-300" />
+                  <ChevronRight aria-hidden="true" className="h-4 w-[min(1rem,5vw)] text-neutral-300" />
                 )}
-              </div>
+              </li>
             ))}
-          </div>
+          </ol>
 
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
             {/* Main content */}
