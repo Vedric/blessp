@@ -14,7 +14,6 @@ import { CookieBanner } from '@/components/common/CookieBanner';
 import { RouteMetadata } from '@/components/common/RouteMetadata';
 import { ScrollToTop } from '@/components/common/ScrollToTop';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { WelcomeCouponPopup } from '@/components/common/WelcomeCouponPopup';
 import { MfaOptInPopup } from '@/components/auth/MfaOptInPopup';
 import { DevResetPanel } from '@/components/common/DevResetPanel';
 import HomePage from '@/pages/home/HomePage';
@@ -218,7 +217,6 @@ export default function App() {
             </WishlistProvider>
 
             <CookieBanner />
-            <WelcomeCouponPopup />
             <MfaOptInPopup />
             <DevResetPanel />
 

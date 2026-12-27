@@ -85,8 +85,44 @@ for (const language of ['en', 'fr']) test(`complete UI signup, verification, car
   await page.bringToFront(); await page.reload({ waitUntil: 'domcontentloaded' }); await expect(page.locator('main')).toContainText(email);
   await page.getByRole('button', { name: /sign out|déconnexion/i }).first().click(); await page.goto('/profile'); await expect(page).toHaveURL(/\/signin/);
   await page.goto('/checkout'); await expect(page).toHaveURL(/\/shop$/);
-  await login(page, email); await page.goto('/checkout'); await expect(page).toHaveURL(/\/checkout$/); await expect(page.locator('main')).toContainText('Classic Black Hoodie');
+  await login(page, email);
+  await page.evaluate(() => localStorage.setItem('blessp_welcome_coupon', JSON.stringify({ code: 'PREVIOUS-CUSTOMER', percent: 10 })));
+  await page.addInitScript(() => {
+    if (location.pathname !== '/checkout') return;
+    const sample = () => {
+      const root = document.documentElement;
+      const shipping = document.getElementById('shipping-firstName')?.closest('form');
+      if (shipping) {
+        const overflow = root.scrollWidth - innerWidth;
+        root.dataset.peakOverflow = String(Math.max(overflow, Number(root.dataset.peakOverflow ?? 0)));
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.goto('/checkout'); await expect(page).toHaveURL(/\/checkout$/); await expect(page.locator('main')).toContainText('Classic Black Hoodie');
   await page.screenshot({ path: test.info().outputPath(`member-checkout-${language}.png`), fullPage: true });
+  const welcome = await db.emailOutbox.findFirstOrThrow({ where: { AND: [
+    { payload: { path: ['to'], equals: email } }, { payload: { path: ['html'], string_contains: 'WELCOME10-' } },
+  ] } });
+  const offer = welcome.payload.html.match(/WELCOME10-[A-F0-9]{12}/)[0];
+  await page.getByRole('button', { name: /have a promo|avez un code/i }).click();
+  const field = page.getByRole('textbox', { name: /enter code|entrez le code/i });
+  await expect(field).toHaveValue('');
+  await field.fill(offer);
+  await expect(page.locator('html')).toHaveAttribute('data-peak-overflow', '0');
+  await fits(page);
+  await page.getByRole('button', { name: /^(Apply|Appliquer)$/i }).click();
+  await expect(page.getByText(offer, { exact: true })).toBeVisible();
+  const discount = page.locator('main').getByText(/^(Discount|Réduction)$/i);
+  await expect(discount.locator('..')).toContainText('9.00');
+  await expect(page.locator('main')).toContainText('90.94');
+  await fits(page);
+  await page.getByRole('button', { name: /remove promo|retirer le code/i }).click();
+  await expect(field).toHaveValue('');
+  await expect(page.getByText(offer, { exact: true })).toHaveCount(0);
+  await expect(discount).toHaveCount(0);
+  await expect(page.locator('main')).toContainText('99.94');
 });
 
 test('resend invalidates the previous verification link, successful links are single use, duplicate signup is neutral', async ({ page }) => {

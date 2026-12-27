@@ -46,17 +46,6 @@
       "disable": "Disable two-factor authentication"
     }
   },
-  "welcomeCoupon": {
-    "title": "Welcome to BLE$$ P",
-    "message": "Here's {{percent}}% off your first order, on us. Apply this single-use code at checkout.",
-    "codeLabel": "Your code",
-    "copy": "Copy",
-    "copied": "Copied",
-    "copyFailed": "Could not copy the code",
-    "terms": "Single-use. 30-day validity. One per customer.",
-    "dismiss": "Dismiss",
-    "dontShowAgain": "Don't show this again"
-  },
   "common": {
     "notAvailable": "N/A",
     "home": "Home",
