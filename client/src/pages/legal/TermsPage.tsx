@@ -100,13 +100,7 @@ export default function TermsPage() {
                   <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-6">
                     <p className="font-medium text-neutral-900">BLE$$ P</p>
                     <p className="mt-2 text-neutral-600">
-                      {t('common.email')}:{' '}
-                      <a
-                        href="mailto:hello@blessp.com"
-                        className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700"
-                      >
-                        hello@blessp.com
-                      </a>
+                      <Link to="/contact" className="text-brand-700 underline underline-offset-4 transition-colors hover:text-brand-700">{t('footer.contactUs')}</Link>
                     </p>
                     <p className="mt-1 text-neutral-600">Montreal, Quebec, Canada</p>
                   </div>

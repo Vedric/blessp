@@ -83,7 +83,7 @@ describe('Inventory HTTP contracts and concurrency', () => {
     const { variant, product, auth } = await fixture(5);
     const [adjustment, order] = await Promise.all([
       request(app).post(`${root}/${variant.id}/adjustments`).set(auth).send(body(5, 1)),
-      request(app).post('/api/v1/orders/guest').send({ firstName: 'Inventory', lastName: 'Test', addressLine1: '1 Test Street', city: 'Montreal', postalCode: 'H2X1Y4', country: 'CA', email: 'inventory@example.com', checkoutKey: crypto.randomUUID(), items: [{ productId: product.id, size: 'M', color: 'Black', quantity: 2 }] }),
+      request(app).post('/api/v1/orders/guest').send({ firstName: 'Inventory', lastName: 'Test', addressLine1: '1 Test Street', city: 'Montreal', postalCode: 'H2X1Y4', province: 'QC', country: 'CA', email: 'inventory@example.com', checkoutKey: crypto.randomUUID(), items: [{ productId: product.id, size: 'M', color: 'Black', quantity: 2 }] }),
     ]);
     expect([[200, 422], [409, 201]]).toContainEqual([adjustment.status, order.status]);
     expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: variant.id } })).stock).toBe(adjustment.status === 200 ? 1 : 3);

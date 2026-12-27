@@ -48,9 +48,18 @@ test('saved addresses can be created through the form and reused at checkout', a
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: /add.*address/i }).first().click();
   for (const [key, value] of Object.entries({ firstName: 'Browser', lastName: 'Test', addressLine1: '123 Browser Street', city: 'Montreal', postalCode: 'H2X 1Y4', province: 'QC' })) await page.locator(`#field-${key}`).fill(value);
+  await page.locator('#field-postalCode').fill('00000');
+  await page.locator('#field-province').fill('ZZ');
+  await page.locator('main form button[type=submit]').click();
+  await expect(page.locator('#field-postalCode:invalid')).toBeVisible();
+  await expect(page.locator('#field-province:invalid')).toBeVisible();
+  expect(await db.address.count({ where: { user: { email: user.email } } })).toBe(0);
+  await page.locator('#field-postalCode').fill('h2x1y4');
+  await page.locator('#field-province').fill('qc');
   await page.locator('main form button[type=submit]').click();
   await expect(page.locator('main')).toContainText('123 Browser Street');
   const stored = await db.address.findMany({ where: { user: { email: user.email } } }); expect(stored).toHaveLength(1);
+  expect(stored[0]).toMatchObject({ postalCode: 'H2X 1Y4', province: 'QC' });
   await page.reload({ waitUntil: 'domcontentloaded' }); await expect(page.locator('main')).toContainText('123 Browser Street');
 });
 

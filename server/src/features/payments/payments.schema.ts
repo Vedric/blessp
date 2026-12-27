@@ -9,11 +9,11 @@ export const CreatePaymentIntentSchema = z.object({
 
 export const CreateGuestPaymentIntentSchema = z.object({
   orderId: z.string().uuid('A valid order ID is required.'),
-  email: z.string().email().toLowerCase().trim().max(254),
+  email: z.string().trim().email().toLowerCase().max(254),
 }).strict();
 
 export const AttachPaymentMethodSchema = z.object({
-  paymentMethodId: z.string().min(1, 'A valid payment method ID is required.').trim(),
+  paymentMethodId: z.string().trim().min(1, 'A valid payment method ID is required.'),
 }).strict();
 
 export const RefundOrderSchema = z.object({

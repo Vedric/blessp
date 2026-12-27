@@ -1,3 +1,4 @@
+import { PostalFields } from '@/components/common/PostalFields';
 import { ProductImage } from '@/components/common/ProductImage';
 import { useState, useEffect, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -89,6 +90,7 @@ type CommerceConfig = { currency: 'CAD'; shippingRates: ShippingRate[]; payments
 
 interface PaymentStepProps {
   shipping: ShippingForm;
+  billing: ShippingForm;
   orderNumber: string;
   clientSecret: string;
   isProcessing: boolean;
@@ -101,6 +103,7 @@ interface PaymentStepProps {
 
 function PaymentStepInner({
   shipping,
+  billing,
   isProcessing,
   error,
   onPaymentSuccess,
@@ -122,26 +125,34 @@ function PaymentStepInner({
     onError('');
 
     try {
-    const { error: stripeError } = await stripe.confirmPayment({
-      elements,
-      confirmParams: {
-        return_url: `${window.location.origin}/checkout`,
-        payment_method_data: {
-          billing_details: {
-            name: `${shipping.firstName} ${shipping.lastName}`,
+      const { error: stripeError } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: `${window.location.origin}/checkout`,
+          payment_method_data: {
+            billing_details: {
+              name: `${billing.firstName} ${billing.lastName}`,
+              address: {
+                line1: billing.addressLine1,
+                line2: billing.addressLine2 || undefined,
+                city: billing.city,
+                state: billing.province || undefined,
+                postal_code: billing.postalCode,
+                country: billing.country,
+              },
+            },
           },
         },
-      },
-      redirect: 'if_required',
-    });
+        redirect: 'if_required',
+      });
 
-    if (stripeError) {
-      onError(stripeError.message || t('checkout.paymentError'));
-      onProcessingChange(false);
-      return;
-    }
+      if (stripeError) {
+        onError(stripeError.message || t('checkout.paymentError'));
+        onProcessingChange(false);
+        return;
+      }
 
-    onPaymentSuccess();
+      onPaymentSuccess();
     } catch {
       onError(t('checkout.paymentError'));
       onProcessingChange(false);
@@ -179,6 +190,7 @@ function PaymentStepInner({
           <PaymentElement
             options={{
               layout: 'tabs',
+              fields: { billingDetails: { name: 'never', address: 'never' } },
               wallets: { applePay: 'auto', googlePay: 'auto' },
             }}
           />
@@ -189,12 +201,12 @@ function PaymentStepInner({
       </div>
 
       {error && (
-        <div className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
-      <div className="mt-8 flex gap-4">
+      <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:gap-4">
         <button
           onClick={goBack}
           disabled={isProcessing}
@@ -248,13 +260,13 @@ export default function CheckoutPage() {
     } catch { return null; }
   });
   const [currentStep, setCurrentStep] = useState(restored?.clientSecret || restored?.provider === 'paypal' ? 1 : 0);
-  const [paymentProvider, setPaymentProvider] = useState<'stripe' | 'paypal'>(restored?.provider === 'paypal' ? 'paypal' : 'stripe');
+  const [paymentProvider, setPaymentProvider] = useState<'stripe' | 'paypal'>(restored?.provider === 'paypal' || (!restored && !isStripeConfigured) ? 'paypal' : 'stripe');
   const [paypalAvailable, setPaypalAvailable] = useState(false);
   const [paypalApprovalUrl, setPaypalApprovalUrl] = useState('');
   const [direction, setDirection] = useState(1);
   const [shipping, setShipping] = useState<ShippingForm>(restored?.shipping ?? emptyShipping);
-  const [billing, setBilling] = useState<ShippingForm>(emptyShipping);
-  const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
+  const [billing, setBilling] = useState<ShippingForm>(restored?.billing ?? emptyShipping);
+  const [billingSameAsShipping, setBillingSameAsShipping] = useState(!restored?.billing);
   const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
   const [guestEmail, setGuestEmail] = useState(restored?.guestEmail ?? '');
   const [orderNumber, setOrderNumber] = useState(restored?.orderNumber ?? '');
@@ -319,11 +331,14 @@ export default function CheckoutPage() {
   // based on the API payment state, never solely on URL parameters.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const secret = params.get('payment_intent_client_secret') ?? restored?.clientSecret;
+    const secret = restored?.clientSecret;
     if (!restored || authLoading || (!secret && restored.provider !== 'paypal')) return;
     if ((restored.userId ?? null) !== (user?.id ?? null)) {
       sessionStorage.removeItem('blessp_checkout_pending'); sessionStorage.removeItem('blessp_checkout_attempt');
       navigate('/shop', { replace: true }); return;
+    }
+    if (params.has('payment_intent_client_secret') && restored.provider !== 'paypal') {
+      window.history.replaceState({}, '', '/checkout');
     }
     let cancelled = false;
     void (async () => {
@@ -499,6 +514,7 @@ export default function CheckoutPage() {
           clientSecret: clientSecretValue,
           provider: paymentProvider,
           shipping,
+          billing: billingSameAsShipping ? undefined : billing,
           items,
           subtotal: total,
           shippingCents: order.shippingCents,
@@ -720,7 +736,7 @@ export default function CheckoutPage() {
                         <label htmlFor="shipping-firstName" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.firstName')}
                         </label>
-                        <input id="shipping-firstName"
+                        <input id="shipping-firstName" autoComplete="shipping given-name" pattern={'.*\\S.*'}
                           required
                           value={shipping.firstName}
                           onChange={(e) =>
@@ -733,7 +749,7 @@ export default function CheckoutPage() {
                         <label htmlFor="shipping-lastName" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.lastName')}
                         </label>
-                        <input id="shipping-lastName"
+                        <input id="shipping-lastName" autoComplete="shipping family-name" pattern={'.*\\S.*'}
                           required
                           value={shipping.lastName}
                           onChange={(e) =>
@@ -748,7 +764,7 @@ export default function CheckoutPage() {
                       <label htmlFor="shipping-phone" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.phone')}
                         </label>
-                        <input id="shipping-phone"
+                        <input id="shipping-phone" autoComplete="shipping tel"
                         type="tel"
                         value={shipping.phone}
                         onChange={(e) =>
@@ -762,7 +778,7 @@ export default function CheckoutPage() {
                       <label htmlFor="shipping-addressLine1" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.addressLine1')}
                         </label>
-                        <input id="shipping-addressLine1"
+                        <input id="shipping-addressLine1" autoComplete="shipping address-line1" pattern={'.*\\S.*'}
                         required
                         value={shipping.addressLine1}
                         onChange={(e) =>
@@ -776,7 +792,7 @@ export default function CheckoutPage() {
                       <label htmlFor="shipping-addressLine2" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.addressLine2')}
                         </label>
-                        <input id="shipping-addressLine2"
+                        <input id="shipping-addressLine2" autoComplete="shipping address-line2"
                         value={shipping.addressLine2}
                         onChange={(e) =>
                           setShipping({ ...shipping, addressLine2: e.target.value })
@@ -791,7 +807,7 @@ export default function CheckoutPage() {
                         <label htmlFor="shipping-city" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.city')}
                         </label>
-                        <input id="shipping-city"
+                        <input id="shipping-city" autoComplete="shipping address-level2" pattern={'.*\\S.*'}
                           required
                           value={shipping.city}
                           onChange={(e) =>
@@ -800,39 +816,18 @@ export default function CheckoutPage() {
                           className={cn(inputClass, 'mt-2')}
                         />
                       </div>
-                      <div>
-                        <label htmlFor="shipping-postalCode" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
-                          {t('common.postalCode')}
-                        </label>
-                        <input id="shipping-postalCode"
-                          required
-                          value={shipping.postalCode}
-                          onChange={(e) =>
-                            setShipping({ ...shipping, postalCode: e.target.value })
-                          }
-                          className={cn(inputClass, 'mt-2')}
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="shipping-province" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
-                          {t('common.provinceState')}
-                        </label>
-                        <input id="shipping-province"
-                          required
-                          value={shipping.province}
-                          onChange={(e) =>
-                            setShipping({ ...shipping, province: e.target.value })
-                          }
-                          className={cn(inputClass, 'mt-2')}
-                        />
-                      </div>
+                      <PostalFields
+                        prefix="shipping" address={shipping}
+                        onChange={(field, value) => setShipping(current => ({ ...current, [field]: value }))}
+                        inputClass={cn(inputClass, 'mt-2')}
+                      />
                     </div>
 
                     <div className="mt-4">
                       <label htmlFor="shipping-country" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.country')}
                         </label>
-                        <select id="shipping-country"
+                        <select id="shipping-country" autoComplete="shipping country"
                         value={shipping.country}
                         onChange={(e) =>
                           setShipping({ ...shipping, country: e.target.value })
@@ -897,7 +892,7 @@ export default function CheckoutPage() {
                                 <label htmlFor="billing-firstName" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.firstName')}
                         </label>
-                        <input id="billing-firstName"
+                        <input id="billing-firstName" autoComplete="billing given-name" pattern={'.*\\S.*'}
                                   required={!billingSameAsShipping}
                                   value={billing.firstName}
                                   onChange={(e) =>
@@ -910,7 +905,7 @@ export default function CheckoutPage() {
                                 <label htmlFor="billing-lastName" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.lastName')}
                         </label>
-                        <input id="billing-lastName"
+                        <input id="billing-lastName" autoComplete="billing family-name" pattern={'.*\\S.*'}
                                   required={!billingSameAsShipping}
                                   value={billing.lastName}
                                   onChange={(e) =>
@@ -925,7 +920,7 @@ export default function CheckoutPage() {
                               <label htmlFor="billing-phone" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.phone')}
                         </label>
-                        <input id="billing-phone"
+                        <input id="billing-phone" autoComplete="billing tel"
                                 type="tel"
                                 value={billing.phone}
                                 onChange={(e) =>
@@ -939,7 +934,7 @@ export default function CheckoutPage() {
                               <label htmlFor="billing-addressLine1" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.addressLine1')}
                         </label>
-                        <input id="billing-addressLine1"
+                        <input id="billing-addressLine1" autoComplete="billing address-line1" pattern={'.*\\S.*'}
                                 required={!billingSameAsShipping}
                                 value={billing.addressLine1}
                                 onChange={(e) =>
@@ -953,7 +948,7 @@ export default function CheckoutPage() {
                               <label htmlFor="billing-addressLine2" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.addressLine2')}
                         </label>
-                        <input id="billing-addressLine2"
+                        <input id="billing-addressLine2" autoComplete="billing address-line2"
                                 value={billing.addressLine2}
                                 onChange={(e) =>
                                   setBilling({ ...billing, addressLine2: e.target.value })
@@ -968,7 +963,7 @@ export default function CheckoutPage() {
                                 <label htmlFor="billing-city" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.city')}
                         </label>
-                        <input id="billing-city"
+                        <input id="billing-city" autoComplete="billing address-level2" pattern={'.*\\S.*'}
                                   required={!billingSameAsShipping}
                                   value={billing.city}
                                   onChange={(e) =>
@@ -977,39 +972,18 @@ export default function CheckoutPage() {
                                   className={cn(inputClass, 'mt-2')}
                                 />
                               </div>
-                              <div>
-                                <label htmlFor="billing-postalCode" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
-                          {t('common.postalCode')}
-                        </label>
-                        <input id="billing-postalCode"
-                                  required={!billingSameAsShipping}
-                                  value={billing.postalCode}
-                                  onChange={(e) =>
-                                    setBilling({ ...billing, postalCode: e.target.value })
-                                  }
-                                  className={cn(inputClass, 'mt-2')}
-                                />
-                              </div>
-                              <div>
-                                <label htmlFor="billing-province" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
-                                  {t('common.provinceState')}
-                                </label>
-                                <input id="billing-province"
-                                  required={!billingSameAsShipping}
-                                  value={billing.province}
-                                  onChange={(e) =>
-                                    setBilling({ ...billing, province: e.target.value })
-                                  }
-                                  className={cn(inputClass, 'mt-2')}
-                                />
-                              </div>
+                              <PostalFields
+                                prefix="billing" address={billing}
+                                onChange={(field, value) => setBilling(current => ({ ...current, [field]: value }))}
+                                inputClass={cn(inputClass, 'mt-2')}
+                              />
                             </div>
 
                             <div className="mt-4">
                               <label htmlFor="billing-country" className="block text-xs font-medium tracking-widest text-neutral-500 uppercase">
                           {t('common.country')}
                         </label>
-                        <select id="billing-country"
+                        <select id="billing-country" autoComplete="billing country"
                                 value={billing.country}
                                 onChange={(e) =>
                                   setBilling({ ...billing, country: e.target.value })
@@ -1091,6 +1065,7 @@ export default function CheckoutPage() {
                       <button type="button" disabled={isProcessing} className="min-h-12 underline disabled:opacity-50" onClick={goBack}>{t('common.back')}</button>
                     </div> : <PaymentStep
                       shipping={shipping}
+                      billing={billingSameAsShipping ? shipping : billing}
                       orderNumber={orderNumber}
                       clientSecret={clientSecret}
                       isProcessing={isProcessing}
@@ -1424,7 +1399,7 @@ export default function CheckoutPage() {
                       integrated. */}
                   <div className="mt-4 space-y-1.5 border-t border-neutral-100 pt-4 text-[11px] leading-relaxed text-neutral-500">
                     <p>{t('checkout.disclosures.currency')}</p>
-                    <p>{t('checkout.disclosures.customs')}</p>
+                    {shipping.country !== 'CA' && <p>{t('checkout.disclosures.customs')}</p>}
                     <p>{t('checkout.disclosures.finalAmount')}</p>
                   </div>
                 </div>

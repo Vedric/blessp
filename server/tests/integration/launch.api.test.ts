@@ -14,7 +14,7 @@ afterAll(teardownTestDatabase);
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const contact = { name: 'Launch Contact', email: 'contact@example.com', subject: 'Order support', message: 'Please help with my delivery and order.' };
 async function product() { return prisma.product.create({ data: { name: 'Shipping Test', price: 5000, category: 'hoodies', sizes: ['M'], colors: ['Black'], variants: { create: { size: 'M', color: 'Black', stock: 20 } } }, include: { variants: true } }); }
-const address = { firstName: 'Test', lastName: 'Customer', addressLine1: '1 Test Street', city: 'Montreal', postalCode: 'H2X1Y4', country: 'CA' };
+const address = { firstName: 'Test', lastName: 'Customer', addressLine1: '1 Test Street', city: 'Montreal', postalCode: 'H2X1Y4', province: 'QC', country: 'CA' };
 function orderBody(productId: string) { return { ...address, email: 'buyer@example.com', checkoutKey: crypto.randomUUID(), items: [{ productId, size: 'M', color: 'Black', quantity: 2 }] }; }
 
 it('exposes only public shipping configuration, with no server secrets', async () => {
@@ -98,4 +98,45 @@ it('removes the queued support copy when the customer account is anonymized', as
   await purgeDeletedAccounts();
   expect(await prisma.contactMessage.findUnique({ where: { id: response.body.data.id } })).toBeNull();
   expect(await prisma.emailOutbox.findUnique({ where: { id: `contact:${response.body.data.id}` } })).toBeNull();
+});
+
+it.each([
+  { province: undefined }, { province: 'ZZ' }, { postalCode: '00000' },
+  { postalCode: 'D1D1D1' }, { firstName: '   ' }, { city: '  ' },
+  { billingAddress: { ...address, province: '' } },
+])('rejects invalid Canadian addresses before reserving stock: %j', async patch => {
+  const p = await product();
+  await request(app).post('/api/v1/orders/guest').send({ ...orderBody(p.id), ...patch }).expect(422);
+  expect(await prisma.order.count()).toBe(0);
+  expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(20);
+});
+
+it('canonicalizes Canadian addresses and reuses the reservation on retry', async () => {
+  const p = await product();
+  const body = orderBody(p.id);
+  const first = await request(app).post('/api/v1/orders/guest')
+    .send({ ...body, postalCode: ' h2x1y4 ', province: ' qc ' }).expect(201);
+  expect(first.body.data.shippingAddress).toMatchObject({ postalCode: 'H2X 1Y4', province: 'QC' });
+  const replay = await request(app).post('/api/v1/orders/guest').send({ ...body, postalCode: 'H2X 1Y4' }).expect(201);
+  expect(replay.body.data.id).toBe(first.body.data.id);
+  expect(await prisma.order.count()).toBe(1);
+});
+
+it('checks the complete address when moving to Canada and allows clearing optional fields', async () => {
+  const { accessToken } = await registerTestUser();
+  const headers = bearer(accessToken);
+  const created = await request(app).post('/api/v1/addresses').set(headers)
+    .send({ ...address, country: 'FR', province: '', city: 'Paris', postalCode: '75001', phone: '123' }).expect(201);
+  const path = '/api/v1/addresses/' + created.body.data.id;
+  await request(app).patch(path).set(headers).send({ country: 'CA' }).expect(422);
+  const updated = await request(app).patch(path).set(headers)
+    .send({ country: 'CA', province: 'qc', postalCode: 'h2x1y4', city: 'Montréal', phone: '' }).expect(200);
+  expect(updated.body.data).toMatchObject({ province: 'QC', postalCode: 'H2X 1Y4', phone: null });
+  await request(app).patch(path).set(headers).send({ province: '' }).expect(422);
+  expect((await prisma.address.findUniqueOrThrow({ where: { id: created.body.data.id } })).province).toBe('QC');
+});
+
+it('rejects blank support requests after trimming', async () => {
+  await request(app).post('/api/v1/contact').send({ ...contact, message: ' '.repeat(20) }).expect(422);
+  expect(await prisma.contactMessage.count()).toBe(0);
 });

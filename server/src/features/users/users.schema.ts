@@ -4,9 +4,9 @@ export const UpdateUserSchema = z.object({
   locale: z.enum(['en', 'fr']).optional(),
   currentPassword: z.string().max(128).optional(),
   mfaToken: z.string().min(6).max(20).optional(),
-  firstName: z.string().min(1).max(100).trim().optional(),
-  lastName: z.string().min(1).max(100).trim().optional(),
-  email: z.string().email('A valid email address is required.').max(254).toLowerCase().trim().optional(),
+  firstName: z.string().trim().min(1).max(100).optional(),
+  lastName: z.string().trim().min(1).max(100).optional(),
+  email: z.string().trim().email('A valid email address is required.').max(254).toLowerCase().optional(),
 }).strict();
 
 export const ChangePasswordSchema = z.object({

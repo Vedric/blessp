@@ -59,8 +59,21 @@
     overflow: hidden;
     background: #151512;
   }
+  @media (max-height: 500px) and (orientation: landscape) {
+    .campaign-hero .campaign-content { padding-block: 1rem; }
+    .campaign-hero .campaign-copy { padding-block: 1rem; }
+    .campaign-hero h1 { font-size: 3.25rem; }
+    .campaign-hero .campaign-copy > div { margin-top: .75rem; }
+    .campaign-hero .campaign-copy > p + p { margin-top: .5rem; }
+    .campaign-hero h1 + p { font-size: 1.5rem; margin-top: .5rem; }
+  }
   .campaign-shade {
     background: linear-gradient(180deg, rgba(10, 10, 8, .62), transparent 35%), linear-gradient(90deg, rgba(10, 10, 8, .88), rgba(10, 10, 8, .24)), linear-gradient(0deg, rgba(10, 10, 8, .62), transparent 60%);
+  }
+  @media (max-width: 640px) {
+    .campaign-shade {
+      background: linear-gradient(90deg, rgba(10, 10, 8, .83), rgba(10, 10, 8, .44)), linear-gradient(0deg, rgba(10, 10, 8, .32), transparent);
+    }
   }
   .editorial-eyebrow {
     @apply text-[10px] font-medium uppercase tracking-[0.2em] text-neutral-600;

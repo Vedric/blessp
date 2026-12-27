@@ -13,7 +13,7 @@ beforeAll(setupTestDatabase);
 afterEach(async () => { jest.restoreAllMocks(); await cleanDatabase(); });
 afterAll(teardownTestDatabase);
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
-const shipping = { firstName: 'Marie', lastName: 'Test', addressLine1: '1 Rue Test', city: 'Montreal', postalCode: 'H2X1Y4', country: 'CA' };
+const shipping = { firstName: 'Marie', lastName: 'Test', addressLine1: '1 Rue Test', city: 'Montreal', postalCode: 'H2X1Y4', province: 'QC', country: 'CA' };
 async function product() { return prisma.product.create({ data: { name: 'API test', price: 5995, category: 'Hoodies', sizes: ['M'], colors: ['Black'], variants: { create: { size: 'M', color: 'Black', stock: 20 } } } }); }
 async function guestOrder() {
   const p = await product();

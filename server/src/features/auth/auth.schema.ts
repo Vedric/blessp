@@ -2,23 +2,23 @@ import { z } from 'zod';
 
 export const RegisterSchema = z.object({
   locale: z.enum(['en', 'fr']).optional(),
-  email: z.string().email('A valid email address is required.').max(254).toLowerCase().trim(),
+  email: z.string().trim().email('A valid email address is required.').max(254).toLowerCase(),
   password: z
     .string()
     .min(12, 'Password must be at least 12 characters long.')
     .max(128, 'Password must not exceed 128 characters.')
     .regex(/[A-Z]/, 'Password must contain at least one uppercase letter.')
     .regex(/[0-9]/, 'Password must contain at least one number.'),
-  firstName: z.string().min(1, 'First name is required.').max(100).trim(),
-  lastName: z.string().min(1, 'Last name is required.').max(100).trim(),
+  firstName: z.string().trim().min(1, 'First name is required.').max(100),
+  lastName: z.string().trim().min(1, 'Last name is required.').max(100),
 });
 
 export const LoginSchema = z.object({
-  email: z.string().email('A valid email address is required.').toLowerCase().trim(),
+  email: z.string().trim().email('A valid email address is required.').toLowerCase(),
   password: z.string().min(1, 'Password is required.'),
   // Either a 6-digit TOTP code from the authenticator app, or a single-use
   // backup code (formatted roughly as XXXXX-XXXXX). The service decides.
-  mfaToken: z.string().min(6).max(20).trim().optional(),
+  mfaToken: z.string().trim().min(6).max(20).optional(),
 });
 
 export const RefreshTokenSchema = z.object({
@@ -31,7 +31,7 @@ export const LogoutSchema = z.object({
 
 export const ForgotPasswordSchema = z.object({
   locale: z.enum(['en', 'fr']).optional(),
-  email: z.string().email('A valid email address is required.').toLowerCase().trim(),
+  email: z.string().trim().email('A valid email address is required.').toLowerCase(),
 });
 
 export const ResetPasswordSchema = z.object({
