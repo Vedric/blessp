@@ -48,7 +48,7 @@ export function CurrencySelector({ placement = 'below' }: { placement?: 'above' 
         aria-controls={isOpen ? optionsId : undefined}
         onClick={() => setIsOpen(!isOpen)}
         className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 text-[13px] font-medium tracking-wider text-neutral-600 transition-colors hover:text-neutral-900"
-        aria-label={t('currency.select')}
+        aria-label={current.code + ' · ' + t('currency.select')}
       >
         <span>{current.code}</span>
         <ChevronDown

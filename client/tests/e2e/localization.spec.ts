@@ -7,7 +7,7 @@ async function changeLanguage(page: Page, current: 'fr' | 'en', width: number) {
   await expect(page.getByRole('banner')).toBeInViewport();
   if (mobile) await page.getByRole('button', { name: current === 'fr' ? 'Ouvrir le menu' : 'Open menu', exact: true }).click();
   const scope = mobile ? page.getByRole('dialog', { name: 'Menu', exact: true }) : page.getByRole('banner');
-  await scope.getByRole('button', { name: current === 'fr' ? 'Choisir la langue' : 'Select language', exact: true }).click();
+  await scope.getByRole('button', { name: current === 'fr' ? 'FR · Choisir la langue' : 'EN · Select language', exact: true }).click();
   await scope.getByRole('button', { name: current === 'fr' ? 'EN' : 'FR', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', current === 'fr' ? 'en' : 'fr');
   if (mobile) {

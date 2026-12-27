@@ -123,9 +123,9 @@ export default function HomePage() {
           <p className="max-w-xs text-sm leading-relaxed text-neutral-600">{t('home.editorial.collectionDescription')}</p>
         </div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-5">
-          {collections.map(({ category, image, key, number }) => <Link key={key} to={`/shop?category=${category}`} aria-label={t(`shop.categories.${key}`)} className="group relative block overflow-hidden bg-[#e9e7e1]">
+          {collections.map(({ category, image, key, number }) => <Link key={key} to={`/shop?category=${category}`} className="group relative block overflow-hidden bg-[#e9e7e1]">
             <div className="aspect-[4/3] overflow-hidden md:aspect-[3/4]"><img src={image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transform-none" /></div>
-            <div className="flex items-center gap-[min(1rem,3vw)] border-t border-neutral-200 bg-[#f3f1eb] px-[min(1.25rem,4vw)] py-5"><span className="text-[10px] text-neutral-600">{number}</span><h3 className="font-display text-[min(1.5rem,7.5vw)] text-neutral-950">{t(`shop.categories.${key}`)}</h3><ArrowUpRight className="ml-auto h-5 w-5 text-neutral-700" aria-hidden="true" /></div>
+            <div className="flex items-center gap-[min(1rem,3vw)] border-t border-neutral-200 bg-[#f3f1eb] px-[min(1.25rem,4vw)] py-5"><span aria-hidden="true" className="text-[10px] text-neutral-600">{number}</span><h3 className="font-display text-[min(1.5rem,7.5vw)] text-neutral-950">{t(`shop.categories.${key}`)}</h3><ArrowUpRight className="ml-auto h-5 w-5 text-neutral-700" aria-hidden="true" /></div>
           </Link>)}
         </div>
       </section>

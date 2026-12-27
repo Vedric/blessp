@@ -14,9 +14,9 @@ export function ProductCard({ product, headingLevel = 3 }: { product: Product; h
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
     <article className="product-card group relative min-w-0">
-      <Link to={`/products/${product.id}`} className="block" aria-label={product.name}>
+      <Link to={`/products/${product.id}`} className="block">
         <div className="relative aspect-[3/4] overflow-hidden bg-[#efeee9]">
-          <ProductImage src={picture} alt={product.name} className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transform-none" />
+          <ProductImage labelledByCaption src={picture} alt={product.name} className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transform-none" />
           {product.hasLowStock && <span className="absolute left-2 top-3 max-w-[55%] bg-white px-2 py-1.5 text-[10px] font-medium uppercase tracking-wider text-neutral-900">{t('shop.lowStock')}</span>}
           <span className="absolute bottom-3 left-3 right-3 hidden items-center justify-between bg-white/95 p-3 text-[10px] font-medium uppercase tracking-widest text-neutral-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 md:flex" aria-hidden="true">{t('shop.viewProduct')}<ArrowUpRight className="h-4 w-4" /></span>
         </div>

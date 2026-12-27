@@ -270,7 +270,7 @@ test('all password strength states and invalid signup fields remain accessible',
 
 test('language and currency dropdowns expose their state and restore keyboard focus on Escape', async ({ page }) => {
   await page.goto('/shop');
-  for (const label of ['Select language', 'Select currency']) {
+  for (const label of ['EN · Select language', 'CAD · Select currency']) {
     const trigger = page.getByRole('button', { name: label, exact: true }); await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await trigger.click(); await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Tab'); await page.keyboard.press('Escape'); await expect(trigger).toHaveAttribute('aria-expanded', 'false'); await expect(trigger).toBeFocused();
