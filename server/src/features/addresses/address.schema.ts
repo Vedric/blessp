@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { provinces } from '../../core/config/commerce.schema';
+import { canadianPostalIssue, provinceCodes } from '../../shared/canada-postal';
 
 const required = (max: number) => z.string().trim().min(1).max(max);
 
@@ -15,8 +15,11 @@ export const addressFields = {
   country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/),
 };
 
-const provinceCodes = new Set<string>(provinces);
-const postalFormat = /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z] ?\d[ABCEGHJ-NPRSTV-Z]\d$/;
+const postalMessages = {
+  format: 'Enter a Canadian postal code, for example H2X 1Y4.',
+  unknown: 'We cannot confirm the province or territory for this postal code. Please contact support.',
+  mismatch: 'The postal code must match the province or territory.',
+};
 
 export function normalizeAddress<T extends { country: string; province?: string; postalCode: string }>(
   address: T, ctx: z.RefinementCtx,
@@ -27,9 +30,8 @@ export function normalizeAddress<T extends { country: string; province?: string;
   if (!provinceCodes.has(province ?? '')) {
     ctx.addIssue({ code: 'custom', path: ['province'], message: 'Enter the two-letter province or territory code.' });
   }
-  if (!postalFormat.test(code)) {
-    ctx.addIssue({ code: 'custom', path: ['postalCode'], message: 'Enter a Canadian postal code, for example H2X 1Y4.' });
-  }
+  const issue = canadianPostalIssue(code, province);
+  if (issue) ctx.addIssue({ code: 'custom', path: ['postalCode'], message: postalMessages[issue] });
   return { ...address, province, postalCode: code.slice(0, 3) + ' ' + code.slice(-3) };
 }
 

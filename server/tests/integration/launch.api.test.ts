@@ -107,11 +107,55 @@ it.each([
   { province: undefined }, { province: 'ZZ' }, { postalCode: '00000' },
   { postalCode: 'D1D1D1' }, { firstName: '   ' }, { city: '  ' },
   { billingAddress: { ...address, province: '' } },
+  { postalCode: 'K1A 0B1' }, { province: 'ON' }, { province: 'NT', postalCode: 'X0A 0H0' },
+  { province: 'NU', postalCode: 'X1A 2P7' }, { province: 'NU', postalCode: 'X9Z 1A1' },
+  { billingAddress: { ...address, province: 'BC' } },
 ])('rejects invalid Canadian addresses before reserving stock: %j', async patch => {
   const p = await product();
   await request(app).post('/api/v1/orders/guest').send({ ...orderBody(p.id), ...patch }).expect(422);
   expect(await prisma.order.count()).toBe(0);
   expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(20);
+});
+
+it('rejects a conflicting province for members before touching the cart, stock or coupon', async () => {
+  const { accessToken, id: userId } = await registerTestUser();
+  const p = await product();
+  const cart = await prisma.cartItem.create({ data: { userId, productId: p.id, size: 'M', color: 'Black', quantity: 2 } });
+  await prisma.coupon.create({ data: { code: 'REGION', discountType: 'fixed', discountValue: 100 } });
+  const result = await request(app).post('/api/v1/orders').set(bearer(accessToken))
+    .send({ ...address, couponCode: 'REGION', city: 'Ottawa', postalCode: 'K1A 0B1' }).expect(422);
+  expect(result.body.error.fields.postalCode).toHaveLength(1);
+  expect(await prisma.order.count()).toBe(0);
+  expect(await prisma.cartItem.findUnique({ where: { id: cart.id } })).toEqual(cart);
+  expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(20);
+  expect((await prisma.coupon.findUniqueOrThrow({ where: { code: 'REGION' } })).currentUses).toBe(0);
+});
+
+it('uses the corrected shipping region on retry without applying the billing region taxes', async () => {
+  const p = await product();
+  const rule = { code: 'HST', rateMilliPercent: 13000, taxShipping: false };
+  Env.TAX_RULES_JSON = TaxRulesJsonSchema.parse(JSON.stringify({ ...destinations, ON: [rule] }));
+  const body = { ...orderBody(p.id), city: 'Ottawa', postalCode: 'K1A 0B1', billingAddress: address };
+  const submit = (province: string) => request(app).post('/api/v1/orders/guest').send({ ...body, province });
+  const result = await submit('QC').expect(422);
+  expect(result.body.error.fields.postalCode).toHaveLength(1);
+  const created = await submit('on').expect(201);
+  expect(created.body.data).toMatchObject({ taxCents: 1300, taxLines: [{ ...rule, amountCents: 1300 }] });
+  await submit('QC').expect(422);
+  expect((await submit('ON').expect(201)).body.data.id).toBe(created.body.data.id);
+  expect(await prisma.order.count()).toBe(1);
+  expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(18);
+});
+
+it('reports both malformed Canadian fields on a billing address', async () => {
+  const p = await product();
+  const response = await request(app).post('/api/v1/orders/guest')
+    .send({ ...orderBody(p.id), billingAddress: { ...address, province: 'ZZ', postalCode: '00000' } }).expect(422);
+  expect(response.body.error.fields).toEqual({
+    'billingAddress.province': [expect.any(String)],
+    'billingAddress.postalCode': [expect.any(String)],
+  });
+  expect(await prisma.order.count()).toBe(0);
 });
 
 it('canonicalizes Canadian addresses and reuses the reservation on retry', async () => {
@@ -136,7 +180,12 @@ it('checks the complete address when moving to Canada and allows clearing option
     .send({ country: 'CA', province: 'qc', postalCode: 'h2x1y4', city: 'Montréal', phone: '' }).expect(200);
   expect(updated.body.data).toMatchObject({ province: 'QC', postalCode: 'H2X 1Y4', phone: null });
   await request(app).patch(path).set(headers).send({ province: '' }).expect(422);
-  expect((await prisma.address.findUniqueOrThrow({ where: { id: created.body.data.id } })).province).toBe('QC');
+  await request(app).patch(path).set(headers).send({ province: 'ON' }).expect(422);
+  await request(app).patch(path).set(headers).send({ postalCode: 'K1A 0B1' }).expect(422);
+  expect(await prisma.address.findUniqueOrThrow({ where: { id: created.body.data.id } }))
+    .toMatchObject({ province: 'QC', postalCode: 'H2X 1Y4' });
+  await request(app).patch(path).set(headers)
+    .send({ city: 'Ottawa', province: 'on', postalCode: 'k1a0b1' }).expect(200);
 });
 
 it('rejects blank support requests after trimming', async () => {

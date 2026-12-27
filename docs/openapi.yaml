@@ -1126,10 +1126,12 @@ paths:
                   minLength: 1
                   maxLength: 100
                 postalCode:
+                  description: For CA, use a Canadian postal code matching the province or territory. Unresolved federal or territorial codes return HTTP 422.
                   type: string
                   minLength: 1
                   maxLength: 20
                 province:
+                  description: For CA, the complete address requires a two-letter province or territory code.
                   type: string
                   maxLength: 100
                 country:
@@ -2918,10 +2920,12 @@ paths:
                   minLength: 1
                   maxLength: 100
                 postalCode:
+                  description: For CA, use a Canadian postal code matching the province or territory. Unresolved federal or territorial codes return HTTP 422.
                   type: string
                   minLength: 1
                   maxLength: 20
                 province:
+                  description: For CA, the complete address requires a two-letter province or territory code.
                   type: string
                   maxLength: 100
                 country:
@@ -4682,10 +4686,12 @@ components:
           minLength: 1
           maxLength: 100
         postalCode:
+          description: For CA, use a Canadian postal code matching the province or territory. Unresolved federal or territorial codes return HTTP 422.
           type: string
           minLength: 1
           maxLength: 20
         province:
+          description: For CA, the complete address requires a two-letter province or territory code.
           type: string
           maxLength: 100
         country:
@@ -4729,10 +4735,12 @@ components:
           minLength: 1
           maxLength: 100
         postalCode:
+          description: For CA, use a Canadian postal code matching the province or territory. Unresolved federal or territorial codes return HTTP 422.
           type: string
           minLength: 1
           maxLength: 20
         province:
+          description: For CA, the complete address requires a two-letter province or territory code.
           type: string
           maxLength: 100
         country:
@@ -5668,10 +5676,12 @@ components:
           minLength: 1
           maxLength: 100
         postalCode:
+          description: For CA, use a Canadian postal code matching the province or territory. Unresolved federal or territorial codes return HTTP 422.
           type: string
           minLength: 1
           maxLength: 20
         province:
+          description: For CA, the complete address requires a two-letter province or territory code.
           type: string
           maxLength: 100
         country:

@@ -117,7 +117,25 @@ async function checkout(page: Page) {
   await expect(page.getByRole('button', { name: 'Continue with PayPal', exact: true })).toBeVisible();
 }
 test('PayPal guest checkout approves, captures, confirms and restores the real order', async ({ page }) => {
-  await checkout(page);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await prepareCheckout(page);
+  const submissions: string[] = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/api/v1/orders/guest')) {
+      submissions.push(request.postDataJSON().province);
+    }
+  });
+  const province = page.locator('#shipping-province');
+  const submit = page.getByRole('button', { name: 'Continue to Payment', exact: true });
+  await province.fill('QC');
+  await submit.click();
+  await expect(page.locator('#shipping-postalCode')).toBeFocused();
+  await expect(page.locator('#shipping-postalCode-error')).toBeInViewport();
+  expect(submissions).toEqual([]);
+  await province.fill('ON');
+  await submit.click();
+  await expect(page.getByRole('button', { name: 'Continue with PayPal', exact: true })).toBeVisible();
+  expect(submissions).toEqual(['ON']);
   const due = page.getByRole('region', { name: 'Amount due' });
   await expect(due).toContainText('HST (13 %)');
   await expect(due).toContainText('$112.93 CAD');
