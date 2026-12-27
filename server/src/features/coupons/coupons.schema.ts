@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const CreateCouponSchema = z.object({
   code: z.string().min(1, 'Coupon code is required.').max(50).trim().toUpperCase(),
   discountType: z.enum(['percentage', 'fixed'], {
-    required_error: 'Discount type must be "percentage" or "fixed".',
+    error: 'Discount type must be "percentage" or "fixed".',
   }),
   discountValue: z.number().int().positive('Discount value must be a positive integer.'),
   minOrderCents: z.number().int().nonnegative().optional(),

@@ -46,7 +46,7 @@ const EnvSchema = z.object({
   OTEL_ENABLED: z
     .string()
     .transform((val) => val === 'true')
-    .default('false'),
+    .default(false),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.string().url().optional(),
 });
 
