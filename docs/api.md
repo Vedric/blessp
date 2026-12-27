@@ -5,7 +5,9 @@ Le contrat de référence est [openapi.yaml](openapi.yaml), validé structurelle
 ## Principes
 
 - JSON validé côté serveur ; montants en centimes CAD. La conversion affichée est indicative.
-- Authentification Bearer avec **access token**. Le refresh token HttpOnly est destiné uniquement à `/auth/refresh`, avec rotation et détection de réutilisation.
+- Le JSON de connexion et de renouvellement contient uniquement le jeton d’accès dans `data.tokens`. Le navigateur envoie le cookie HttpOnly sur `/api/v1/auth`. Le serveur le renouvelle, détecte sa réutilisation et le révoque à la déconnexion. Les notifications utilisent ce cookie pour rattacher l’appareil à la session.
+- Chaque chargement de page vérifie la session. Sans cookie, la réponse 401 ne réduit pas le quota de connexion. Les échecs de rotation ont leur propre limite de dix par période de quinze minutes, par famille vérifiée ou par IP si le cookie est invalide. Les renouvellements en cours comptent jusqu’à leur réussite.
+- La lecture du statut MFA et les vérifications sans cookie restent soumises à la limite globale. Les modifications MFA et la connexion gardent leur limite stricte. Les demandes d’infolettre ont leur propre quota de dix par période de quinze minutes.
 - Une inscription retourne 202 sans session. Confirmer le lien puis se connecter. Les liens sont à usage unique et les tokens persistés sont hachés.
 - Les méthodes sensibles exigent réauthentification et MFA lorsqu’elle est activée. Les sessions sont invalidées après changement de mot de passe, récupération ou changement des facteurs.
 - L’autorisation administrateur et l’état du compte sont revérifiés en base.
@@ -35,8 +37,8 @@ La table suivante est issue des opérations documentées dans OpenAPI. Consulter
 |---|---|---|
 | POST | `/auth/register` | Register a new user account |
 | POST | `/auth/login` | Authenticate with email and password |
-| POST | `/auth/refresh` | Rotate the refresh token and issue a new token pair |
-| POST | `/auth/logout` | Revoke a refresh token and end the session |
+| POST | `/auth/refresh` | Rotate the session cookie and issue an access token |
+| POST | `/auth/logout` | Revoke the session and clear its cookie |
 | POST | `/auth/forgot-password` | Request a password reset email |
 | POST | `/auth/reset-password` | Set a new password using a reset token |
 | GET | `/auth/me` | Retrieve the authenticated user's profile |
