@@ -73,6 +73,13 @@ export interface OrderItem {
   color: string;
 }
 
+export interface TaxLine {
+  code: 'GST' | 'HST' | 'PST' | 'QST' | 'RST';
+  rateMilliPercent: number;
+  amountCents: number;
+  taxShipping: boolean;
+}
+
 export interface Order {
   id: string;
   orderNumber: string | null;
@@ -81,6 +88,8 @@ export interface Order {
   paymentStatus: 'pending' | 'paid' | 'partially_refunded' | 'refunded';
   refundedCents: number;
   shippingCents: number;
+  taxCents: number;
+  taxLines: TaxLine[];
   discountCents: number;
   billingAddress: ShippingAddress | null;
   totalCents: number;

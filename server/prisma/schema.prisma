@@ -160,6 +160,8 @@ model Order {
   id              String   @id @default(uuid())
   userId          String?  @map("user_id")
   totalCents      Int      @map("total_cents")
+  taxCents        Int      @default(0) @map("tax_cents")
+  taxLines        Json     @default("[]") @map("tax_lines")
   shippingCents   Int      @default(0) @map("shipping_cents")
   discountCents   Int      @default(0) @map("discount_cents")
   couponCode      String?  @map("coupon_code")

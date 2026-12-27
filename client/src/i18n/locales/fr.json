@@ -153,10 +153,10 @@
     "exploreCollection": "Explorer la collection",
     "premiumMaterials": "Matières premières",
     "premiumMaterialsDesc": "Sélectionnées auprès des meilleurs ateliers, chaque matière est choisie pour son toucher, son tombé et sa qualité durable.",
-    "freeShipping": "Livraison offerte",
-    "freeShippingDesc": "Livraison gratuite sur toutes les commandes de plus de 100 $. Vos pièces arrivent dans un emballage soigné.",
-    "easyReturns": "Retours simplifiés",
-    "easyReturnsDesc": "Ce n'est pas la bonne taille ? Retournez votre article sous 30 jours pour un remboursement intégral, sans condition.",
+    "freeShipping": "Livraison au Canada",
+    "freeShippingDesc": "Les frais de livraison apparaissent avant le paiement.",
+    "easyReturns": "Besoin d’aide ?",
+    "easyReturnsDesc": "Contactez-nous avec votre numéro de commande.",
     "followUs": "Suivez-nous",
     "editorial": {
       "eyebrow": "La collection BLE$$ P",
@@ -328,9 +328,9 @@
     "stockUnavailable": "Impossible de vérifier la disponibilité. Veuillez réessayer."
   },
   "delivery": {
-    "freeShipping": "Livraison offerte pour toute commande de plus de 100 $",
+    "freeShipping": "Livraison au Canada",
     "estimatedDelivery": "Livraison estimée : {{range}}",
-    "returns": "Retours gratuits sous 30 jours"
+    "returns": "Consulter les conditions de retour"
   },
   "checkout": {
     "steps": {
@@ -367,6 +367,9 @@
     "percentOff": "{{value}} % de réduction",
     "amountOff": "{{value}} de réduction",
     "paymentError": "Le paiement a échoué. Veuillez réessayer.",
+    "orderUnavailable": "Impossible de vérifier la commande. Réessayez avant de payer.",
+    "paymentPending": "Le paiement est en cours de vérification. Vérifiez son état avant toute autre tentative.",
+    "reservationExpired": "La réservation a expiré. Vérifiez votre panier avant de recommencer.",
     "paymentNotCompleted": "Le paiement n'a pas été finalisé. Veuillez réessayer.",
     "paymentLoading": "Le système de paiement se charge. Veuillez patienter un instant.",
     "cardFormError": "Impossible de charger le formulaire de paiement. Veuillez actualiser la page et réessayer.",
@@ -385,13 +388,16 @@
       "itemsOrdered": "Articles commandés",
       "qty": "Qté : {{count}}",
       "shippingAddress": "Adresse de livraison",
-      "estimatedDelivery": "Livraison estimée",
-      "deliveryTimeframe": "5 à 7 jours ouvrables",
+      "estimatedDelivery": "Suivi de la livraison",
+      "deliveryTimeframe": "Consultez votre commande pour suivre son avancement.",
       "paymentSummary": "Récapitulatif du paiement"
     },
+    "amountDue": "Montant à payer",
+    "estimateBeforeTax": "Estimation avant taxes",
+    "taxNotice": "Les taxes applicables seront indiquées avant de confirmer le paiement.",
     "disclosures": {
       "currency": "Toutes les commandes sont traitées et facturées en dollars canadiens (CAD).",
-      "deliveryEstimate": "Livraison estimée : 5 à 7 jours ouvrables.",
+      "deliveryEstimate": "Livraison au Canada. Les délais restent à confirmer avant l’ouverture.",
       "customs": "Les commandes internationales peuvent être assujetties à des droits de douane et à des taxes d'importation payables au pays de destination par le destinataire.",
       "finalAmount": "Le total affiché ci-dessus correspond au montant final à payer, confirmé avant la validation de votre paiement."
     },
@@ -543,26 +549,26 @@
       "sending": "Envoi en cours..."
     },
     "messageSent": "Message envoyé",
-    "messageSentDesc": "Merci de nous avoir contactés. Notre équipe vous répondra dans un délai de 24 à 48 heures ouvrables.",
+    "messageSentDesc": "Merci pour votre message. Nous vous répondrons par courriel.",
     "sendAnother": "Envoyer un autre message",
     "getInTouch": "Nous joindre",
     "info": {
       "returns": "Retours",
       "followUs": "Suivez-nous",
-      "responseTime": "Délai de réponse",
-      "responseTimeDesc": "Nous nous efforçons de répondre à toutes les demandes dans un délai de 24 à 48 heures ouvrables."
+      "responseTime": "Réponse par courriel",
+      "responseTimeDesc": "Vérifiez votre adresse avant d’envoyer le message."
     },
     "faqTitle": "Questions fréquentes",
     "faq": {
       "shippingQ": "Quels sont les délais de livraison ?",
       "shippingA": "Nous livrons au Canada uniquement. Les frais et délais de livraison seront précisés avant l’ouverture de la boutique.",
       "returnPolicyQ": "Quelle est votre politique de retour ?",
-      "returnPolicyA": "Nous offrons un délai de retour de 30 jours à compter de la date de réception. Les articles doivent être non portés, non lavés et dans leur état d'origine, étiquettes encore attachées. Consultez notre page Politique de retour pour tous les détails.",
+      "returnPolicyA": "Les conditions de retour seront publiées avant l’ouverture. Pour une demande, indiquez votre numéro de commande dans le formulaire.",
       "viewReturnPolicy": "Voir la politique de retour",
       "internationalQ": "Offrez-vous la livraison internationale ?",
       "internationalA": "Nous livrons uniquement au Canada pour le moment. La livraison internationale n’est pas proposée.",
       "trackOrderQ": "Comment puis-je suivre ma commande ?",
-      "trackOrderA": "Dès l'expédition de votre commande, vous recevrez un courriel contenant un numéro de suivi et un lien vers la page de suivi du transporteur. Vous pouvez également consulter l'état de votre commande en vous connectant à votre compte, dans la section Commandes.",
+      "trackOrderA": "Ouvrez vos commandes dans votre profil. Sans compte, utilisez le numéro de commande et le courriel de l’achat. Si un numéro de suivi est disponible, il apparaît avec le nom du transporteur.",
       "trueSizeQ": "Vos produits sont-ils fidèles à la taille ?",
       "trueSizeA": "Nos vêtements sont conçus avec une coupe décontractée et contemporaine. Nous vous recommandons de consulter le guide des tailles disponible sur chaque page produit. Si vous hésitez entre deux tailles, optez pour la taille supérieure pour un look plus ample, ou la taille inférieure pour un ajustement plus près du corps."
     },
@@ -883,13 +889,13 @@
       },
       "shipping": {
         "title": "6. Livraison et expédition",
-        "content": "Les délais de livraison sont des estimations et peuvent varier. Nous ne sommes pas responsables des retards causés par les transporteurs ou les douanes. Les risques de perte et le transfert de propriété s'opèrent lors de la remise au transporteur.",
-        "body": "Les délais de livraison sont indicatifs. Le transfert de propriété et le risque vous sont transférés à la livraison à l'adresse fournie. Les éventuels frais de douane ou taxes d'importation sont à votre charge."
+        "content": "La livraison est limitée au Canada. Les frais sont indiqués avant le paiement.",
+        "body": "La livraison est limitée au Canada. Les frais sont indiqués avant le paiement."
       },
       "returns": {
         "title": "7. Retours et remboursements",
-        "content": "Veuillez consulter notre Politique de retour pour obtenir des informations détaillées sur les retours, échanges et remboursements. Les articles doivent être retournés dans les 30 jours suivant la livraison, dans leur état d'origine.",
-        "body": "Vous pouvez demander un retour ou un échange dans le délai prévu par notre Politique de Retour. Les articles doivent être non portés, non lavés et dans leur emballage d'origine."
+        "content": "Les conditions de retour et de remboursement seront précisées avant l’ouverture de la boutique.",
+        "body": "Les conditions de retour et de remboursement seront précisées avant l’ouverture de la boutique."
       },
       "intellectual": {
         "title": "8. Propriété intellectuelle",
@@ -966,49 +972,49 @@
   },
   "returnPolicy": {
     "title": "Politique de retour",
-    "subtitle": "Retours sans tracas sous 30 jours",
+    "subtitle": "Les conditions définitives seront publiées avant l’ouverture de la boutique.",
     "highlights": {
-      "window": "Délai de 30 jours",
-      "windowDesc": "À compter de la date de livraison",
-      "originalCondition": "État d'origine",
-      "originalConditionDesc": "Non porté, étiquettes attachées",
-      "freeReturns": "Retours gratuits",
-      "freeReturnsDesc": "Sur toutes les commandes nationales",
-      "refundTime": "5 à 10 jours ouvrables",
-      "refundTimeDesc": "Délai de remboursement"
+      "window": "Votre commande",
+      "windowDesc": "Gardez votre numéro de commande",
+      "originalCondition": "Votre article",
+      "originalConditionDesc": "Conservez les étiquettes",
+      "freeReturns": "Envoi du colis",
+      "freeReturnsDesc": "Attendez les consignes",
+      "refundTime": "Remboursement",
+      "refundTimeDesc": "Suivi par courriel"
     },
     "sections": {
       "overview": {
         "title": "Aperçu",
-        "content": "Chez BLE$$ P, nous nous engageons à assurer votre entière satisfaction à chaque achat. Nous comprenons qu'un article ne corresponde pas toujours à vos attentes, et nous souhaitons que le processus de retour soit le plus simple possible.\n\nCette politique de retour décrit les conditions de retour ou d'échange des produits achetés sur notre site Web. Veuillez la lire attentivement avant d'initier un retour."
+        "content": "Pour toute question, utilisez le formulaire de contact. Notre équipe pourra vous guider en fonction de votre commande."
       },
       "eligibility": {
         "title": "Admissibilité",
-        "content": "Les articles peuvent être retournés dans les 30 jours suivant la date de livraison. Pour être admissible, les conditions suivantes doivent être remplies :\n\n• L'article doit être non porté, non lavé et exempt de toute modification.\n• Toutes les étiquettes et tous les labels d'origine doivent être attachés.\n• L'article doit être retourné dans son emballage d'origine.\n• Une preuve d'achat (courriel de confirmation ou reçu) est requise.\n\nLes articles retournés après le délai de 30 jours ou ne respectant pas les conditions ci-dessus pourront être refusés ou vous être retournés à vos frais."
+        "content": "Les délais, conditions et frais de retour restent à confirmer avant l’ouverture de la boutique."
       },
       "condition": {
-        "title": "Exigences relatives à l'état",
-        "content": "Nous inspectons tous les articles retournés à leur réception. Les articles doivent être en état de revente pour être admissibles à un remboursement ou un échange. Cela signifie :\n\n• Aucun signe d'usure, y compris les odeurs, les taches, les poils d'animaux ou les traces de maquillage.\n• Aucun bouton, fermeture éclair ou autre composant manquant.\n• Les articles ne doivent pas avoir été retouchés ou modifiés de quelque manière que ce soit.\n• Les chaussures doivent être retournées dans leur boîte d'origine, en bon état.\n\nNous nous réservons le droit de refuser un retour si l'article ne répond pas à ces exigences."
+        "title": "État des articles",
+        "content": "Gardez les étiquettes et l’emballage si vous les avez. Décrivez l’état de l’article dans votre message."
       },
       "process": {
         "title": "Comment effectuer un retour",
-        "content": "Pour initier un retour, veuillez suivre ces étapes :\n\n1. Contactez notre équipe via le formulaire de contact. Indiquez votre numéro de commande et le ou les articles que vous souhaitez retourner.\n\n2. Vous recevrez un numéro d'autorisation de retour de marchandise (ARM) accompagné d'instructions détaillées et d'une étiquette de retour prépayée (pour les commandes nationales).\n\n3. Emballez soigneusement le ou les articles dans leur emballage d'origine, apposez l'étiquette de retour et déposez le colis au point de collecte désigné du transporteur.\n\n4. Une fois votre retour reçu et inspecté, nous vous informerons par courriel du statut de votre remboursement ou échange.\n\nVeuillez ne pas renvoyer d'articles sans avoir préalablement obtenu un numéro ARM, car les retours non autorisés pourraient ne pas être traités."
+        "content": "Indiquez le numéro de commande, l’article et la raison du retour. Attendez la réponse du service client avant tout envoi."
       },
       "refunds": {
         "title": "Processus de remboursement",
-        "content": "Les remboursements approuvés seront crédités sur votre moyen de paiement d'origine. Veuillez prévoir 5 à 10 jours ouvrables pour que le remboursement apparaisse sur votre relevé après le traitement du retour.\n\n• Les remboursements par carte de crédit ou de débit peuvent nécessiter 2 à 5 jours ouvrables supplémentaires selon votre institution financière.\n• Les frais d'expédition d'origine ne sont pas remboursables, sauf si le retour est dû à un défaut ou une erreur de notre part.\n• Si vous avez payé avec un code promotionnel ou une carte-cadeau, le remboursement sera émis sous forme de crédit en magasin.\n\nVous recevrez un courriel de confirmation une fois votre remboursement traité."
+        "content": "Pour un remboursement approuvé, consultez votre courriel de confirmation. Le délai d’affichage dépend du moyen de paiement."
       },
       "exchanges": {
         "title": "Échanges",
-        "content": "Nous offrons des échanges pour une taille ou une couleur différente du même article, sous réserve de disponibilité. Pour demander un échange, veuillez suivre le même processus qu'un retour et indiquer l'article de remplacement souhaité.\n\nSi l'article demandé n'est pas disponible, nous émettrons un remboursement complet sur votre moyen de paiement d'origine.\n\nLes échanges sont traités sous 3 à 5 jours ouvrables suivant la réception de l'article retourné. Une nouvelle confirmation de commande vous sera envoyée par courriel avec les informations de suivi mises à jour."
+        "content": "Pour une autre taille ou couleur, demandez au service client de vérifier le stock et les options possibles."
       },
       "nonReturnable": {
-        "title": "Articles non retournables",
-        "content": "Les articles suivants sont en vente finale et ne peuvent être retournés ni échangés :\n\n• Les articles marqués « Vente finale » ou achetés lors de promotions de liquidation.\n• Les cartes-cadeaux.\n• Les sous-vêtements et maillots de bain (pour des raisons d'hygiène).\n• Les articles personnalisés ou sur mesure.\n• Les articles achetés auprès de détaillants tiers (veuillez vous référer à la politique de retour du détaillant).\n\nVeuillez consulter attentivement les descriptions de produits avant l'achat, car les articles non retournables seront clairement identifiés sur la page du produit."
+        "title": "Cas particuliers",
+        "content": "Pour un ensemble, indiquez les pièces concernées et conservez les autres jusqu’à notre réponse."
       },
       "damaged": {
         "title": "Articles endommagés ou défectueux",
-        "content": "Si vous recevez un article endommagé, défectueux ou incorrect, veuillez nous contacter dans les 48 heures suivant la livraison. Incluez votre numéro de commande, une description du problème et des photographies de l'article et de l'emballage.\n\nNous organiserons une étiquette de retour prépayée sans frais pour vous et, selon votre préférence, fournirons un article de remplacement ou un remboursement complet, y compris les frais d'expédition d'origine.\n\nLa qualité est au cœur de tout ce que nous faisons, et nous prenons très au sérieux les signalements d'articles défectueux. Vos commentaires nous aident à maintenir les standards que nos clients attendent."
+        "content": "Si l’article reçu est abîmé ou ne correspond pas à votre commande, contactez-nous. Conservez des photos de l’article et du colis si possible."
       },
       "contact": {
         "title": "Contact pour les retours",
@@ -1018,7 +1024,7 @@
     "contactInfo": {
       "department": "Service des retours",
       "generalInquiries": "Demandes générales :",
-      "responseTime": "Délai de réponse : 24 à 48 heures ouvrables"
+      "responseTime": "Réponse par courriel"
     },
     "needHelp": "Besoin d'aide supplémentaire ?",
     "viewTerms": "Conditions générales"

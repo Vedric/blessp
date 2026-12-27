@@ -43,12 +43,21 @@ describe('Production environment fails closed', () => {
   function load() { let result: any; jest.isolateModules(() => { result = require('../../src/core/config/env').Env; }); return result; }
   function production() {
     Object.assign(process.env, { NODE_ENV: 'production', CLIENT_URL: 'https://shop.example.com', CORS_ALLOWED_ORIGINS: 'https://shop.example.com', MFA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), METRICS_TOKEN: 'm'.repeat(40), STRIPE_SECRET_KEY: 'sk_test_synthetic', STRIPE_WEBHOOK_SECRET: 'whsec_synthetic', EMAIL_FROM: 'orders@example.com', RESEND_API_KEY: 'synthetic', SUPPORT_EMAIL: 'support@example.com', SHIPPING_RATES_JSON: JSON.stringify([{ country: 'CA', feeCents: 995, freeThresholdCents: null }]) });
+    process.env.TAX_RULES_JSON = JSON.stringify(Object.fromEntries('AB BC MB NB NL NS NT NU ON PE QC SK YT'.split(' ').map(code => [code, []])));
     delete process.env.POSTMARK_API_KEY;
   }
   beforeEach(() => { jest.spyOn(console, 'error').mockImplementation(() => {}); jest.spyOn(process, 'exit').mockImplementation((() => { throw new Error('Configuration rejected'); }) as any); });
   it('accepts explicit production origins, transport, encryption and metrics configuration', () => { production(); expect(load().NODE_ENV).toBe('production'); });
-  it.each(['MFA_ENCRYPTION_KEY', 'METRICS_TOKEN', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'EMAIL_FROM', 'CLIENT_URL', 'CORS_ALLOWED_ORIGINS', 'RESEND_API_KEY', 'SUPPORT_EMAIL', 'SHIPPING_RATES_JSON'])('rejects missing %s', (name) => {
+  it.each(['MFA_ENCRYPTION_KEY', 'METRICS_TOKEN', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'EMAIL_FROM', 'CLIENT_URL', 'CORS_ALLOWED_ORIGINS', 'RESEND_API_KEY', 'SUPPORT_EMAIL', 'SHIPPING_RATES_JSON', 'TAX_RULES_JSON'])('rejects missing %s', (name) => {
     production(); delete process.env[name]; expect(load).toThrow('Configuration rejected');
+  });
+  it('rejects shipping abroad at launch and incomplete tax rules', () => {
+    production();
+    process.env.SHIPPING_RATES_JSON = JSON.stringify([{ country: 'US', feeCents: 100, freeThresholdCents: null }]);
+    expect(load).toThrow('Configuration rejected');
+    production();
+    process.env.TAX_RULES_JSON = JSON.stringify({ QC: [] });
+    expect(load).toThrow('Configuration rejected');
   });
   it('rejects partial or mismatched push keys without exposing them', () => {
     production();

@@ -177,3 +177,47 @@ test('French refund confirmation is accessible and fits 320 px', async ({ page }
   await page.screenshot({ path: testInfo.outputPath('refund-mobile-fr.png') });
   await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0);
 });
+
+test('French guest tracking with long values remains readable after rotation and larger text', async ({ page }) => {
+  const orderNumber = 'BLP-' + crypto.randomBytes(18).toString('hex').toUpperCase();
+  const email = 'rotation-' + crypto.randomUUID() + '@example.com';
+  const order = await db.order.create({ data: {
+    guestEmail: email, orderNumber, status: 'shipped', paymentStatus: 'paid', locale: 'fr',
+    shippingAddress: {}, carrier: 'Postes Canada', trackingNumber: 'A'.repeat(64), totalCents: 11498,
+    taxCents: 1498, taxLines: [
+      { code: 'GST', rateMilliPercent: 5000, taxShipping: true, amountCents: 500 },
+      { code: 'QST', rateMilliPercent: 9975, taxShipping: true, amountCents: 998 },
+    ],
+    items: { create: { productKey: 'tracking-item', productName: 'Collection' + 'Longue'.repeat(10), unitPriceCents: 10000, quantity: 1 } },
+  } });
+  orderIds.push(order.id);
+  await page.addInitScript(() => localStorage.setItem('preferred_language', 'fr'));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/order-status');
+  await page.locator('#guest-order-number').fill(orderNumber);
+  await page.locator('#guest-order-email').fill(email);
+  await page.locator('main form').getByRole('button').click();
+  const details = page.locator('main section[aria-live]');
+  await expect(details).toContainText('TVQ (9,975 %)');
+  await expect(details).toContainText('TPS (5 %)');
+  await expect(details).toContainText('A'.repeat(64));
+  await expect(details).toContainText('$114.98 CAD');
+  for (const [width, height, size] of [[320, 568, 100], [667, 320, 125], [768, 1024, 150], [320, 568, 125]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(percent => { document.documentElement.style.fontSize = percent + '%'; }, size);
+    await expect(page.locator('#guest-order-number')).toHaveValue(orderNumber);
+    await expect.poll(() => details.evaluate(section => {
+      const bad = Array.from(section.querySelectorAll('*')).filter(el => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0);
+      return { overflow: document.documentElement.scrollWidth - innerWidth, clipped: bad.map(el => el.tagName + '.' + el.className) };
+    })).toEqual({ overflow: 0, clipped: [] });
+  }
+});
+
+test('an unavailable currency conversion shows CAD prices instead of an invented rate', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('preferred_currency', 'EUR'));
+  await page.route('**/currencies/rates', route => route.fulfill({ status: 503, json: {} }));
+  await page.goto('/shop');
+  const cards = page.locator('main').getByRole('link', { name: /Classic Black Hoodie/ });
+  await expect(cards.first()).toContainText('$89.99 CAD');
+  await expect(page.locator('main')).not.toContainText('€');
+});

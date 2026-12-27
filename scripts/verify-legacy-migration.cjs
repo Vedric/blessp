@@ -19,6 +19,7 @@ const { PrismaClient } = require(root + '/server/node_modules/@prisma/client'); 
  migrate(path.join(root, 'server/prisma/schema.prisma'));
  const cart = await db.cartItem.findMany(); assert.equal(cart.length, 1); assert.equal(cart[0].quantity, 9); assert.equal(cart[0].size, ''); assert.equal(cart[0].color, '');
  const shipped = await db.order.findUniqueOrThrow({ where: { id:'00000000-0000-4000-8000-000000000013' } }); assert.equal(shipped.status, 'shipped'); assert.equal(shipped.paymentStatus, 'paid');
+ assert.equal(shipped.totalCents, 1000); assert.equal(shipped.taxCents, 0); assert.deepEqual(shipped.taxLines, []);
  const pending = await db.order.findUniqueOrThrow({ where: { id:'00000000-0000-4000-8000-000000000014' } }); assert.equal(pending.expiresAt, null); assert.equal(pending.paymentStatus,'pending');
  const user = await db.user.findUniqueOrThrow({ where: { id:'00000000-0000-4000-8000-000000000011' } }); assert.equal(user.emailVerifiedAt, null);
  console.log(JSON.stringify({ result:'PASS', mergedQuantity:cart[0].quantity, financialBackfill:shipped.paymentStatus, legacyReservationExpiresAt:pending.expiresAt, verifiedEmail:user.emailVerifiedAt }));

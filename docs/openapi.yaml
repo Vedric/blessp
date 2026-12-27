@@ -216,6 +216,76 @@ paths:
           $ref: '#/components/responses/RateLimitExceeded'
         '500':
           $ref: '#/components/responses/InternalError'
+  /auth/push:
+    get:
+      operationId: getDevicePush
+      tags: [Auth]
+      summary: Read the public VAPID key and session device fingerprint
+      security:
+      - bearerAuth: []
+        refreshCookie: []
+      responses:
+        '200':
+          description: The data object contains publicKey and endpointHash. Both are null when disabled.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      operationId: subscribeDevicePush
+      tags: [Auth]
+      summary: Register one device for this active session
+      security:
+      - bearerAuth: []
+        refreshCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subscription, locale]
+              properties:
+                locale:
+                  type: string
+                  enum: [en, fr]
+                subscription:
+                  type: object
+                  additionalProperties: false
+                  required: [endpoint, keys]
+                  properties:
+                    endpoint:
+                      type: string
+                      format: uri
+                      maxLength: 2048
+                      description: HTTPS subscription URL on a supported browser push service
+                    keys:
+                      type: object
+                      additionalProperties: false
+                      required: [p256dh, auth]
+                      properties:
+                        p256dh: {type: string, minLength: 87, maxLength: 87}
+                        auth: {type: string, minLength: 22, maxLength: 22}
+      responses:
+        '204':
+          description: Subscription registered for this session
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Subscription unavailable
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      operationId: unsubscribeDevicePush
+      tags: [Auth]
+      summary: Remove the current session subscription and queued notifications
+      security:
+      - bearerAuth: []
+        refreshCookie: []
+      responses:
+        '204':
+          description: This session has no subscription
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /auth/me:
     get:
       operationId: getCurrentUser
@@ -946,7 +1016,7 @@ paths:
       summary: Place a new order from the current cart
       description: Converts the authenticated cart into an order, applying an optional coupon and reserving variant
         stock. The configured delivery destination is validated before reservation. Delivery fees and free thresholds
-        are selected by country and applied after discounts; totalCents includes delivery. A replay preserves the
+        are applied after discounts. The server includes shipping and destination taxes in totalCents. A replay preserves the
         amounts of the existing order.
       security:
       - bearerAuth: []
@@ -3579,6 +3649,10 @@ paths:
           $ref: '#/components/responses/ValidationError'
 components:
   securitySchemes:
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
     bearerAuth:
       type: http
       scheme: bearer
@@ -4486,6 +4560,8 @@ components:
       - userId
       - totalCents
       - shippingCents
+      - taxCents
+      - taxLines
       - discountCents
       - status
       - items
@@ -4501,17 +4577,29 @@ components:
           nullable: true
         totalCents:
           type: integer
-          description: 'Order total in cents, after discount and including the shipping fee. This is the exact amount
-            charged through Stripe.
-
-            '
-          example: 45000
+          description: Exact amount payable in CAD cents including shipping and taxes after discounts
         shippingCents:
           type: integer
           minimum: 0
-          description: 995 CAD cents when post-discount subtotal is below 10000 cents; otherwise zero. Delivery
-            territory and taxes must be configured/validated before launch.
-          example: 0
+          description: Delivery fee for the selected destination after discounts
+        taxCents:
+          type: integer
+          minimum: 0
+          description: Sum of tax lines in CAD cents
+        taxLines:
+          type: array
+          items:
+            type: object
+            required: [code, rateMilliPercent, taxShipping, amountCents]
+            properties:
+              code: {type: string, enum: [GST, HST, PST, QST, RST]}
+              rateMilliPercent: {type: integer, minimum: 1, maximum: 100000}
+              taxShipping: {type: boolean}
+              amountCents: {type: integer, minimum: 0}
+        carrier:
+          type: [string, 'null']
+        trackingNumber:
+          type: [string, 'null']
         discountCents:
           type: integer
           description: Discount amount in cents
@@ -4677,6 +4765,14 @@ components:
       properties:
         status:
           $ref: '#/components/schemas/OrderStatus'
+        shipment:
+          type: object
+          description: Optional at dispatch only. Both fields must be supplied together.
+          additionalProperties: false
+          required: [carrier, trackingNumber]
+          properties:
+            carrier: {type: string, minLength: 2, maxLength: 60}
+            trackingNumber: {type: string, pattern: '^[A-Za-z0-9-]{4,64}$'}
         note:
           type: string
           maxLength: 500

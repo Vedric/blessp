@@ -6,10 +6,13 @@ import { Env } from '../../src/core/config/env';
 import * as outbox from '../../src/core/email/outbox';
 import { emailService } from '../../src/core/email/email.service';
 import { purgeDeletedAccounts } from '../../src/core/maintenance';
+import { provinces, TaxRulesJsonSchema } from '../../src/core/config/commerce.schema';
 const originalRates = Env.SHIPPING_RATES_JSON;
+const originalTaxes = Env.TAX_RULES_JSON;
+const destinations = Object.fromEntries(provinces.map(province => [province, []]));
 const originalSupport = Env.SUPPORT_EMAIL;
 beforeAll(setupTestDatabase);
-afterEach(async () => { Env.SHIPPING_RATES_JSON = originalRates; Env.SUPPORT_EMAIL = originalSupport; jest.restoreAllMocks(); await cleanDatabase(); });
+afterEach(async () => { Env.TAX_RULES_JSON = originalTaxes; Env.SHIPPING_RATES_JSON = originalRates; Env.SUPPORT_EMAIL = originalSupport; jest.restoreAllMocks(); await cleanDatabase(); });
 afterAll(teardownTestDatabase);
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const contact = { name: 'Launch Contact', email: 'contact@example.com', subject: 'Order support', message: 'Please help with my delivery and order.' };
@@ -139,4 +142,39 @@ it('checks the complete address when moving to Canada and allows clearing option
 it('rejects blank support requests after trimming', async () => {
   await request(app).post('/api/v1/contact').send({ ...contact, message: ' '.repeat(20) }).expect(422);
   expect(await prisma.contactMessage.count()).toBe(0);
+});
+
+it('applies each configured tax once after discounts and preserves it when rates or billing differ', async () => {
+  Env.SHIPPING_RATES_JSON = [{ country: 'CA', feeCents: 750, freeThresholdCents: 10000 }];
+  const rules = [
+    { code: 'GST', rateMilliPercent: 5000, taxShipping: true },
+    { code: 'QST', rateMilliPercent: 9975, taxShipping: false },
+  ];
+  Env.TAX_RULES_JSON = TaxRulesJsonSchema.parse(JSON.stringify({ ...destinations, QC: rules }));
+  const p = await product();
+  await prisma.coupon.create({ data: { code: 'TAXTEST', discountType: 'fixed', discountValue: 100 } });
+  const body = { ...orderBody(p.id), province: 'qc', couponCode: 'TAXTEST', billingAddress: { ...address, country: 'FR' } };
+  const submit = () => request(app).post('/api/v1/orders/guest').send(body).expect(201);
+  const created = (await submit()).body.data;
+  const snapshot = { shippingCents: 750, discountCents: 100, taxCents: 1521, totalCents: 12171,
+    taxLines: [{ ...rules[0], amountCents: 533 }, { ...rules[1], amountCents: 988 }] };
+  expect(created).toMatchObject(snapshot);
+  Env.TAX_RULES_JSON = TaxRulesJsonSchema.parse(JSON.stringify(destinations));
+  expect((await submit()).body.data).toMatchObject({ ...snapshot, id: created.id });
+  const lookup = await request(app).post('/api/v1/orders/guest/lookup').send({ email: body.email, orderNumber: created.orderNumber }).expect(200);
+  expect(lookup.body.data).toMatchObject(snapshot);
+  expect(await prisma.order.count()).toBe(1);
+});
+
+it('rejects client tax overrides and missing rules without consuming inventory or a coupon', async () => {
+  const p = await product();
+  await prisma.coupon.create({ data: { code: 'NOCHARGE', discountType: 'fixed', discountValue: 100 } });
+  const body = { ...orderBody(p.id), couponCode: 'NOCHARGE' };
+  await request(app).post('/api/v1/orders/guest').send({ ...body, taxCents: 0 }).expect(422);
+  Env.TAX_RULES_JSON = TaxRulesJsonSchema.parse(JSON.stringify(destinations));
+  Reflect.deleteProperty(Env.TAX_RULES_JSON, 'QC');
+  await request(app).post('/api/v1/orders/guest').send(body).expect(422);
+  expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(20);
+  expect((await prisma.coupon.findUniqueOrThrow({ where: { code: 'NOCHARGE' } })).currentUses).toBe(0);
+  expect(await prisma.order.count()).toBe(0);
 });

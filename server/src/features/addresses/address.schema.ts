@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { provinces } from '../../core/config/commerce.schema';
 
 const required = (max: number) => z.string().trim().min(1).max(max);
 
@@ -14,7 +15,7 @@ export const addressFields = {
   country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/),
 };
 
-const provinceCodes = new Set(['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT']);
+const provinceCodes = new Set<string>(provinces);
 const postalFormat = /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z] ?\d[ABCEGHJ-NPRSTV-Z]\d$/;
 
 export function normalizeAddress<T extends { country: string; province?: string; postalCode: string }>(

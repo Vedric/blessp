@@ -1,3 +1,4 @@
+import { TaxBreakdown } from '@/components/common/TaxBreakdown';
 import { PostalFields } from '@/components/common/PostalFields';
 import { ProductImage } from '@/components/common/ProductImage';
 import { useState, useEffect, type FormEvent } from 'react';
@@ -10,10 +11,11 @@ import type { Appearance } from '@stripe/stripe-js';
 import { stripePromise, isStripeConfigured } from '@/lib/stripe';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { removePaidGuestItems } from '@/lib/guestCart';
 import { useCart } from '@/context/CartContext';
-import { useCurrency } from '@/context/CurrencyContext';
+import { formatCad as formatPrice } from '@/context/CurrencyContext';
 import { useAuth } from '@/context/AuthContext';
-import type { Address, CartItem, CouponValidation } from '@/lib/types';
+import type { Address, CartItem, CouponValidation, Order, TaxLine } from '@/lib/types';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 
 const stripeAppearance: Appearance = {
@@ -88,12 +90,38 @@ const emptyShipping: ShippingForm = {
 type ShippingRate = { country: string; feeCents: number; freeThresholdCents: number | null };
 type CommerceConfig = { currency: 'CAD'; shippingRates: ShippingRate[]; payments?: { paypal: boolean } };
 
+type Summary = {
+  items: CartItem[];
+  subtotal: number;
+  discount: number;
+  shippingCents: number;
+  taxLines: TaxLine[];
+  total: number;
+};
+
+function orderSummary(order: Order, cart: CartItem[]): Summary {
+  const items = order.items.map(line => {
+    const id = line.productId ?? line.productKey;
+    const original = cart.find(item => item.productId === id && (item.size ?? '') === (line.size ?? '') && (item.color ?? '') === (line.color ?? ''));
+    const picture = original?.product.picture ?? '';
+    return {
+      id: original?.id ?? line.id, productId: id, quantity: line.quantity, size: line.size ?? '', color: line.color ?? '',
+      product: { id, name: line.productName, price: line.unitPriceCents, picture, isActive: true },
+    };
+  });
+  return {
+    items, subtotal: items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
+    discount: order.discountCents, shippingCents: order.shippingCents, taxLines: order.taxLines, total: order.totalCents,
+  };
+}
+
 interface PaymentStepProps {
   shipping: ShippingForm;
   billing: ShippingForm;
   orderNumber: string;
   clientSecret: string;
   isProcessing: boolean;
+  orderVerified: boolean;
   error: string;
   onPaymentSuccess: () => void;
   onError: (msg: string) => void;
@@ -105,6 +133,7 @@ function PaymentStepInner({
   shipping,
   billing,
   isProcessing,
+  orderVerified,
   error,
   onPaymentSuccess,
   onError,
@@ -116,6 +145,7 @@ function PaymentStepInner({
   const elements = useElements();
 
   const handlePayment = async () => {
+    if (!orderVerified || isProcessing) return;
     if (!stripe || !elements) {
       onError(t('checkout.paymentLoading'));
       return;
@@ -165,7 +195,7 @@ function PaymentStepInner({
         <p className="text-xs font-medium tracking-widest text-neutral-500 uppercase">
           {t('checkout.shippingTo')}
         </p>
-        <p className="mt-2 text-sm text-neutral-700">
+        <p className="mt-2 text-sm text-neutral-700 [overflow-wrap:anywhere]">
           {shipping.firstName} {shipping.lastName}
           <br />
           {shipping.addressLine1}
@@ -216,7 +246,7 @@ function PaymentStepInner({
         </button>
         <button
           onClick={handlePayment}
-          disabled={isProcessing || !stripe || !elements}
+          disabled={!orderVerified || isProcessing || !stripe || !elements}
           className="flex-1 bg-neutral-900 px-8 py-4 text-sm font-medium tracking-widest text-white uppercase transition-colors hover:bg-neutral-800 disabled:opacity-50"
         >
           {isProcessing ? t('checkout.processing') : t('checkout.placeOrder')}
@@ -248,15 +278,15 @@ function PaymentStep({
 export default function CheckoutPage() {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const { items, total, clearCart, refreshCart, isLoading: cartLoading } = useCart();
-  const { formatPrice } = useCurrency();
+  const { items, total, refreshCart, isLoading: cartLoading } = useCart();
   const { isAuthenticated, user, isLoading: authLoading } = useAuth();
 
   const [restored] = useState(() => {
     try {
       const raw = sessionStorage.getItem('blessp_checkout_pending');
       const data = raw ? JSON.parse(raw) : null;
-      return data && Date.now() - data.savedAt < 30 * 60000 ? data : null;
+      return data && (data.clientSecret || data.provider === 'paypal') && Array.isArray(data.items)
+        && data.orderId && data.orderNumber && data.shipping && Date.now() - data.savedAt < 30 * 60000 ? data : null;
     } catch { return null; }
   });
   const [currentStep, setCurrentStep] = useState(restored?.clientSecret || restored?.provider === 'paypal' ? 1 : 0);
@@ -272,10 +302,11 @@ export default function CheckoutPage() {
   const [orderNumber, setOrderNumber] = useState(restored?.orderNumber ?? '');
   const [orderId, setOrderId] = useState(restored?.orderId ?? '');
   const [clientSecret, setClientSecret] = useState(restored?.clientSecret ?? '');
-  // Server-computed figures from the created order; authoritative over the
-  // local estimate once the order exists
-  const [orderShippingCents, setOrderShippingCents] = useState<number | null>(restored?.shippingCents ?? null);
-  const [orderTotalCents, setOrderTotalCents] = useState<number | null>(restored?.total ?? null);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [checkingOrder, setCheckingOrder] = useState(Boolean(restored));
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isPreparingPayment, setIsPreparingPayment] = useState(false);
   const [error, setError] = useState('');
@@ -297,12 +328,6 @@ export default function CheckoutPage() {
   const billingCountryCodes = [...new Set(['CA', 'US', 'GB', 'FR', billing.country, ...countryCodes])];
 
   // Snapshot of the order at confirmation time, captured before the cart is cleared
-  const [confirmedItems, setConfirmedItems] = useState<CartItem[]>([]);
-  const [confirmedSubtotal, setConfirmedSubtotal] = useState(0);
-  const [confirmedShipping, setConfirmedShipping] = useState(0);
-  const [confirmedDiscount, setConfirmedDiscount] = useState(0);
-  const [confirmedTotal, setConfirmedTotal] = useState(0);
-
   // Coupon state
   const [promoOpen, setPromoOpen] = useState(false);
   const [promoCode, setPromoCode] = useState('');
@@ -311,12 +336,14 @@ export default function CheckoutPage() {
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidation | null>(null);
 
   // Estimate uses the public server configuration; a created order keeps its own totals.
-  const discountCents = appliedCoupon?.discountCents ?? 0;
+  const displayItems = summary?.items ?? items;
+  const subtotal = summary?.subtotal ?? total;
+  const discountCents = summary?.discount ?? appliedCoupon?.discountCents ?? 0;
   const estimatedShippingCents = shippingRate ? (shippingRate.freeThresholdCents !== null && total - discountCents >= shippingRate.freeThresholdCents ? 0 : shippingRate.feeCents) : 0;
-  const pricingKnown = orderShippingCents !== null || !!shippingRate;
+  const pricingKnown = summary !== null || (currentStep === 0 && !!shippingRate);
   const estimatedTotal = total + estimatedShippingCents - discountCents;
-  const shippingCents = orderShippingCents ?? estimatedShippingCents;
-  const grandTotal = orderTotalCents ?? estimatedTotal;
+  const shippingCents = summary?.shippingCents ?? estimatedShippingCents;
+  const grandTotal = summary?.total ?? estimatedTotal;
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -326,6 +353,18 @@ export default function CheckoutPage() {
         .catch(() => {});
     }
   }, [isAuthenticated]);
+
+  async function confirmOrder(data: Order, reserved: CartItem[]) {
+    if (data.id !== orderId) throw new Error('Checkout reference mismatch');
+    const paid = orderSummary(data, reserved);
+    setAwaitingConfirmation(false);
+    setSummary(paid);
+    setCurrentStep(2);
+    if (!isAuthenticated) removePaidGuestItems(paid.items);
+    sessionStorage.removeItem('blessp_checkout_pending');
+    sessionStorage.removeItem('blessp_checkout_attempt');
+    await refreshCart();
+  }
 
   // Restore payment after a full reload or provider redirect. Confirmation is
   // based on the API payment state, never solely on URL parameters.
@@ -341,50 +380,55 @@ export default function CheckoutPage() {
       window.history.replaceState({}, '', '/checkout');
     }
     let cancelled = false;
+    setCheckingOrder(true);
+    setRestoreFailed(false);
     void (async () => {
-      if (restored.provider === 'paypal') {
-        if (params.get('paypal') === 'cancel') {
-          window.history.replaceState({}, '', '/checkout');
-          setError(t('checkout.paypalCancelled')); return;
-        }
-        if (params.get('paypal') === 'return') {
-          setIsProcessing(true);
-          try {
-            await api.post('/payments/paypal/capture', { orderId: restored.orderId, ...(!isAuthenticated ? { email: restored.guestEmail } : {}) });
-          } finally { if (!cancelled) setIsProcessing(false); }
-        }
-        // Ignore URL token/PayerID as proof. The server owns the provider binding.
-        window.history.replaceState({}, '', '/checkout');
-        const data = isAuthenticated
-          ? await api.get<{ paymentStatus: string }>(`/orders/${restored.orderId}`)
-          : await api.post<{ paymentStatus: string }>('/orders/guest/lookup', { orderNumber: restored.orderNumber, email: restored.guestEmail });
-        if (cancelled) return;
-        if (['paid', 'partially_refunded', 'refunded'].includes(data.paymentStatus)) {
-          setConfirmedItems(restored.items); setConfirmedSubtotal(restored.subtotal); setConfirmedShipping(restored.shippingCents); setConfirmedDiscount(restored.discount); setConfirmedTotal(restored.total);
-          setCurrentStep(2); sessionStorage.removeItem('blessp_checkout_pending'); sessionStorage.removeItem('blessp_checkout_attempt');
-          if (isAuthenticated) await refreshCart(); else await clearCart();
-        } else setError(t('checkout.paymentPending'));
+      const paypal = restored.provider === 'paypal';
+      const action = paypal ? params.get('paypal') : null;
+      let captureFailed = false;
+      if (action === 'return') {
+        try {
+          await api.post('/payments/paypal/capture', { orderId: restored.orderId, ...(!isAuthenticated ? { email: restored.guestEmail } : {}) });
+        } catch { captureFailed = true; }
+      }
+      if (cancelled) return;
+      window.history.replaceState({}, '', '/checkout');
+      const data = isAuthenticated
+        ? await api.get<Order>('/orders/' + restored.orderId)
+        : await api.post<Order>('/orders/guest/lookup', { orderNumber: restored.orderNumber, email: restored.guestEmail });
+      if (cancelled) return;
+      if (data.id !== restored.orderId) throw new Error('Checkout reference mismatch');
+      if (['paid', 'partially_refunded', 'refunded'].includes(data.paymentStatus)) {
+        await confirmOrder(data, restored.items);
+        return;
+      }
+      if (data.status === 'cancelled') {
+        sessionStorage.removeItem('blessp_checkout_pending');
+        sessionStorage.removeItem('blessp_checkout_attempt');
+        setClientSecret(''); setOrderId(''); setCurrentStep(0);
+        setError(t('checkout.reservationExpired'));
+        return;
+      }
+      setSummary(orderSummary(data, restored.items));
+      if (paypal) {
+        if (action === 'cancel') setError(t('checkout.paypalCancelled'));
+        else if (captureFailed) setError(t('checkout.paymentNotCompleted'));
+        else if (action === 'return') setError(t('checkout.paymentPending'));
         return;
       }
       const stripe = await stripePromise;
       if (!stripe || cancelled) return;
-      const { paymentIntent } = await stripe.retrievePaymentIntent(secret);
+      const { paymentIntent, error } = await stripe.retrievePaymentIntent(secret);
       if (cancelled) return;
-      window.history.replaceState({}, '', '/checkout');
-      if (paymentIntent?.status === 'succeeded' || paymentIntent?.status === 'processing') {
-        const data = isAuthenticated
-          ? await api.get<{ paymentStatus: string }>(`/orders/${restored.orderId}`)
-          : await api.post<{ paymentStatus: string }>('/orders/guest/lookup', { orderNumber: restored.orderNumber, email: restored.guestEmail });
-        if (cancelled) return;
-        if (['paid', 'partially_refunded', 'refunded'].includes(data.paymentStatus)) {
-          setConfirmedItems(restored.items); setConfirmedSubtotal(restored.subtotal); setConfirmedShipping(restored.shippingCents); setConfirmedDiscount(restored.discount); setConfirmedTotal(restored.total);
-          setCurrentStep(2); sessionStorage.removeItem('blessp_checkout_pending'); sessionStorage.removeItem('blessp_checkout_attempt');
-          if (isAuthenticated) await refreshCart(); else await clearCart();
-        } else setError(t('checkout.paymentPending', { defaultValue: 'Payment is being confirmed. Check your order status shortly.' }));
+      if (error || !paymentIntent) throw new Error('Payment could not be verified');
+      if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing') {
+        setAwaitingConfirmation(true);
+        setError(t('checkout.paymentPending'));
       }
-    })().catch(() => { if (!cancelled) setError(t('checkout.paymentNotCompleted')); });
+    })().catch(() => { if (!cancelled) setRestoreFailed(true); })
+      .finally(() => { if (!cancelled) setCheckingOrder(false); });
     return () => { cancelled = true; };
-  }, [authLoading, isAuthenticated, restored, user?.id]);
+  }, [authLoading, isAuthenticated, restored, user?.id, restoreAttempt]);
 
   // Preload the welcome coupon code into the promo field if the user has one
   // but has not yet applied or removed it.
@@ -422,18 +466,21 @@ export default function CheckoutPage() {
   };
 
   const goBack = async () => {
-    if (isProcessing) return;
+    if (isProcessing || checkingOrder || awaitingConfirmation) return;
     if (currentStep === 1 && orderId) {
+      setIsProcessing(true);
       try { await api.post('/payments/cancel', { orderId, email: isAuthenticated ? undefined : guestEmail }); }
       catch (error) { setError((error as { message?: string }).message ?? t('checkout.failedPrepare')); return; }
+      finally { setIsProcessing(false); }
       sessionStorage.removeItem('blessp_checkout_pending'); sessionStorage.removeItem('blessp_checkout_attempt');
       setClientSecret(''); setOrderId('');
     }
     // Leaving the payment step invalidates the created order's figures:
     // resubmitting the shipping form creates a new order with fresh totals
     if (currentStep === 1) {
-      setOrderShippingCents(null);
-      setOrderTotalCents(null);
+      setSummary(null);
+      setRestoreFailed(false);
+      setError('');
     }
     setDirection(-1);
     setCurrentStep((s) => Math.max(s - 1, 0));
@@ -472,14 +519,6 @@ export default function CheckoutPage() {
         country: billingAddr.country,
       };
 
-      interface CreatedOrder {
-        id: string;
-        orderNumber: string;
-        totalCents: number;
-        shippingCents: number;
-      }
-
-
       const payload = {
         locale: i18n.resolvedLanguage?.startsWith('fr') ? 'fr' : 'en',
         ...baseShipping, billingAddress, couponCode: appliedCoupon?.coupon.code,
@@ -490,7 +529,7 @@ export default function CheckoutPage() {
       if (previous && previous.fingerprint !== fingerprint && previous.orderId) await api.post('/payments/cancel', { orderId: previous.orderId, email: previous.email });
       const attempt = previous?.fingerprint === fingerprint ? previous : { fingerprint, key: crypto.randomUUID(), email: isAuthenticated ? undefined : guestEmail.trim().toLowerCase() };
       sessionStorage.setItem('blessp_checkout_attempt', JSON.stringify(attempt));
-      const order = await api.post<CreatedOrder>(isAuthenticated ? '/orders' : '/orders/guest', { ...payload, checkoutKey: attempt.key });
+      const order = await api.post<Order>(isAuthenticated ? '/orders' : '/orders/guest', { ...payload, checkoutKey: attempt.key });
       sessionStorage.setItem('blessp_checkout_attempt', JSON.stringify({ ...attempt, orderId: order.id }));
       const payment = await api.post<{ clientSecret?: string; approvalUrl?: string }>(paymentProvider === 'paypal' ? '/payments/paypal/create' : isAuthenticated ? '/payments/create-intent' : '/payments/guest-create-intent', { orderId: order.id, ...(!isAuthenticated ? { email: guestEmail.trim().toLowerCase() } : {}) });
       const clientSecretValue = payment.clientSecret ?? '';
@@ -498,10 +537,8 @@ export default function CheckoutPage() {
       setOrderId(order.id);
       setOrderNumber(order.orderNumber);
       setClientSecret(clientSecretValue);
-      // From here on the payment step and confirmation display the
-      // server-computed amounts, never a locally recomputed figure
-      setOrderShippingCents(order.shippingCents);
-      setOrderTotalCents(order.totalCents);
+      const snapshot = orderSummary(order, items);
+      setSummary(snapshot);
 
       // Persist snapshot so a redirect-based payment (PayPal, some wallets)
       // can restore the confirmation context when it returns.
@@ -515,11 +552,7 @@ export default function CheckoutPage() {
           provider: paymentProvider,
           shipping,
           billing: billingSameAsShipping ? undefined : billing,
-          items,
-          subtotal: total,
-          shippingCents: order.shippingCents,
-          discount: discountCents,
-          total: order.totalCents,
+          ...snapshot,
           guestEmail: isAuthenticated ? undefined : guestEmail,
           savedAt: Date.now(),
         }),
@@ -538,20 +571,19 @@ export default function CheckoutPage() {
   };
 
   const handlePaymentSuccess = async () => {
+    setIsProcessing(true);
+    setAwaitingConfirmation(true);
     try {
       for (let attempt = 0; attempt < 10; attempt++) {
-        const order = isAuthenticated ? await api.get<{ paymentStatus: string }>(`/orders/${orderId}`) : await api.post<{ paymentStatus: string }>('/orders/guest/lookup', { orderNumber, email: guestEmail });
+        const order = isAuthenticated ? await api.get<Order>(`/orders/${orderId}`) : await api.post<Order>('/orders/guest/lookup', { orderNumber, email: guestEmail });
         if (['paid', 'partially_refunded', 'refunded'].includes(order.paymentStatus)) {
-          setConfirmedItems([...items]); setConfirmedSubtotal(total); setConfirmedShipping(shippingCents); setConfirmedDiscount(discountCents); setConfirmedTotal(grandTotal);
-          sessionStorage.removeItem('blessp_checkout_pending'); sessionStorage.removeItem('blessp_checkout_attempt');
-          setCurrentStep(2);
-          if (isAuthenticated) await refreshCart(); else await clearCart();
+          await confirmOrder(order, displayItems);
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
-      setError(t('checkout.paymentPending', { defaultValue: 'Payment is being confirmed. Check your order status shortly.' }));
-    } catch { setError(t('checkout.paymentPending', { defaultValue: 'Payment is being confirmed. Check your order status shortly.' })); }
+      setError(t('checkout.paymentPending'));
+    } catch { setError(t('checkout.paymentPending')); }
     finally { setIsProcessing(false); }
   };
 
@@ -1041,10 +1073,32 @@ export default function CheckoutPage() {
                       {t('checkout.steps.payment')}
                     </h2>
 
-                    {paymentProvider === 'paypal' ? <div className="mt-6 space-y-5">
+                    {summary && <section aria-label={t('checkout.amountDue')} className="mt-5 space-y-3 border-y border-neutral-200 py-4">
+                      <TaxBreakdown lines={summary?.taxLines} />
+                      <p className="flex flex-wrap justify-between gap-2 font-medium">
+                        <span>{t('checkout.amountDue')}</span>
+                        <span className="tabular-nums">{formatPrice(grandTotal)}</span>
+                      </p>
+                    </section>}
+                    {restoreFailed && (
+                      <div role="alert" className="mt-4 border border-red-800 p-4 text-sm text-red-800">
+                        <p>{t('checkout.orderUnavailable')}</p>
+                        <button className="min-h-12 underline" onClick={() => setRestoreAttempt(value => value + 1)}>
+                          {t('common.retry')}
+                        </button>
+                      </div>
+                    )}
+                    {awaitingConfirmation ? (
+                      <div className="mt-4 space-y-3">
+                        <p role="status">{t('checkout.paymentPending')}</p>
+                        <button className="min-h-12 w-full border px-4 py-3" disabled={isProcessing} onClick={handlePaymentSuccess}>
+                          {t('checkout.checkPayment')}
+                        </button>
+                      </div>
+                    ) : paymentProvider === 'paypal' ? <div className="mt-6 space-y-5">
                       <p className="text-sm text-neutral-700">{t('checkout.paypalInstructions')}</p>
                       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-                      <button type="button" disabled={isProcessing} className="min-h-12 w-full bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-50" onClick={async () => {
+                      <button type="button" disabled={isProcessing || checkingOrder || restoreFailed} className="min-h-12 w-full bg-neutral-900 px-4 py-3 font-medium text-white disabled:opacity-50" onClick={async () => {
                         setIsProcessing(true); setError('');
                         try {
                           // A restored order may already be approved. Capture checks its
@@ -1056,19 +1110,20 @@ export default function CheckoutPage() {
                           } else window.location.assign(paypalApprovalUrl);
                         } catch (error) { setError((error as Error).message || t('checkout.paymentError')); setIsProcessing(false); }
                       }}>{isProcessing ? t('checkout.processing') : t('checkout.continuePaypal')}</button>
-                      <button type="button" disabled={isProcessing} className="min-h-12 w-full border px-4 py-3 disabled:opacity-50" onClick={async () => {
+                      <button type="button" disabled={isProcessing || checkingOrder || restoreFailed} className="min-h-12 w-full border px-4 py-3 disabled:opacity-50" onClick={async () => {
                         setIsProcessing(true); setError('');
                         try { await api.post('/payments/paypal/capture', { orderId, ...(!isAuthenticated ? { email: guestEmail } : {}) }); await handlePaymentSuccess(); }
                         catch (error) { setError((error as Error).message || t('checkout.paymentError')); }
                         finally { setIsProcessing(false); }
                       }}>{t('checkout.checkPayment')}</button>
-                      <button type="button" disabled={isProcessing} className="min-h-12 underline disabled:opacity-50" onClick={goBack}>{t('common.back')}</button>
+                      <button type="button" disabled={isProcessing || checkingOrder} className="min-h-12 underline disabled:opacity-50" onClick={goBack}>{t('common.back')}</button>
                     </div> : <PaymentStep
                       shipping={shipping}
                       billing={billingSameAsShipping ? shipping : billing}
                       orderNumber={orderNumber}
                       clientSecret={clientSecret}
-                      isProcessing={isProcessing}
+                      isProcessing={isProcessing || checkingOrder}
+                      orderVerified={!!summary && !restoreFailed}
                       error={error}
                       onPaymentSuccess={handlePaymentSuccess}
                       onError={setError}
@@ -1143,22 +1198,22 @@ export default function CheckoutPage() {
                       </div>
 
                       {/* Items ordered */}
-                      {confirmedItems.length > 0 && (
+                      {displayItems.length > 0 && (
                         <div className="border border-neutral-100 p-6">
                           <h3 className="text-xs font-medium tracking-widest text-neutral-900 uppercase">
                             {t('checkout.confirmation.itemsOrdered')}
                           </h3>
                           <div className="mt-4 divide-y divide-neutral-100">
-                            {confirmedItems.map((item) => (
-                              <div key={item.id} className="flex gap-4 py-4 first:pt-0 last:pb-0">
-                                <div className="h-16 w-16 flex-shrink-0 bg-neutral-50">
+                            {displayItems.map((item) => (
+                              <div key={item.id} className="flex flex-wrap gap-3 py-4 first:pt-0 last:pb-0">
+                                <div className="h-12 w-12 flex-shrink-0 bg-neutral-50 sm:h-16 sm:w-16">
                                   <ProductImage compact
                                     src={item.product.picture}
                                     alt={item.product.name}
                                     className="h-full w-full object-cover"
                                   />
                                 </div>
-                                <div className="flex-1 text-sm">
+                                <div className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
                                   <p className="font-medium text-neutral-900">
                                     {item.product.name}
                                   </p>
@@ -1219,25 +1274,26 @@ export default function CheckoutPage() {
                         <div className="mt-4 space-y-2">
                           <div className="flex justify-between text-sm">
                             <span className="text-neutral-500">{t('common.subtotal')}</span>
-                            <span className="text-neutral-900">{formatPrice(confirmedSubtotal)}</span>
+                            <span className="text-neutral-900">{formatPrice(subtotal)}</span>
                           </div>
                           <div className="flex justify-between text-sm">
                             <span className="text-neutral-500">{t('common.shipping')}</span>
                             <span className="text-neutral-900">
-                              {confirmedShipping === 0 ? t('common.free') : formatPrice(confirmedShipping)}
+                              {shippingCents === 0 ? t('common.free') : formatPrice(shippingCents)}
                             </span>
                           </div>
-                          {confirmedDiscount > 0 && (
+                          <TaxBreakdown lines={summary?.taxLines} />
+                          {discountCents > 0 && (
                             <div className="flex justify-between text-sm">
                               <span className="text-green-700">{t('common.discount')}</span>
                               <span className="text-green-700">
-                                -{formatPrice(confirmedDiscount)}
+                                -{formatPrice(discountCents)}
                               </span>
                             </div>
                           )}
-                          <div className="flex justify-between border-t border-neutral-100 pt-2 text-sm font-medium">
+                          <div className="flex flex-wrap justify-between gap-2 border-t border-neutral-100 pt-2 text-sm font-medium">
                             <span className="text-neutral-900">{t('common.total')}</span>
-                            <span className="text-neutral-900">{formatPrice(confirmedTotal)}</span>
+                            <span className="text-neutral-900">{formatPrice(grandTotal)}</span>
                           </div>
                         </div>
                       </div>
@@ -1264,7 +1320,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Order Summary Sidebar */}
-            {currentStep < 2 && (
+            {(currentStep === 0 || (currentStep === 1 && summary)) && (
               <div className="lg:sticky lg:top-32 lg:self-start">
                 <div className="border border-neutral-100 p-6">
                   <h3 className="text-xs font-medium tracking-widest text-neutral-900 uppercase">
@@ -1272,16 +1328,16 @@ export default function CheckoutPage() {
                   </h3>
 
                   <div className="mt-6 space-y-4">
-                    {items.map((item) => (
+                    {displayItems.map((item) => (
                       <div key={item.id} className="flex gap-4">
-                        <div className="h-16 w-16 flex-shrink-0 bg-neutral-50">
+                        <div className="h-12 w-12 flex-shrink-0 bg-neutral-50 sm:h-16 sm:w-16">
                           <ProductImage compact
                             src={item.product.picture}
                             alt={item.product.name}
                             className="h-full w-full object-cover"
                           />
                         </div>
-                        <div className="flex-1 text-sm">
+                        <div className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
                           <p className="font-medium text-neutral-900">
                             {item.product.name}
                           </p>
@@ -1300,8 +1356,7 @@ export default function CheckoutPage() {
                     ))}
                   </div>
 
-                  {/* Promo Code Section */}
-                  <div className="mt-6 border-t border-neutral-100 pt-4">
+                  {currentStep === 0 && <div className="mt-6 border-t border-neutral-100 pt-4">
                     {appliedCoupon ? (
                       <div className="flex items-center justify-between rounded bg-green-50 px-3 py-2">
                         <div className="flex items-center gap-2">
@@ -1361,12 +1416,12 @@ export default function CheckoutPage() {
                         )}
                       </>
                     )}
-                  </div>
+                  </div>}
 
                   <div className="mt-4 space-y-2 border-t border-neutral-100 pt-4">
                     <div className="flex justify-between text-sm">
                       <span className="text-neutral-500">{t('common.subtotal')}</span>
-                      <span className="text-neutral-900">{formatPrice(total)}</span>
+                      <span className="text-neutral-900">{formatPrice(subtotal)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-neutral-500">{t('common.shipping')}</span>
@@ -1377,7 +1432,7 @@ export default function CheckoutPage() {
                     <p className="text-[11px] leading-relaxed text-neutral-500">
                       {t('checkout.disclosures.deliveryEstimate')}
                     </p>
-                    {appliedCoupon && discountCents > 0 && (
+                    {discountCents > 0 && (
                       <div className="flex justify-between text-sm">
                         <span className="text-green-700">{t('common.discount')}</span>
                         <span className="text-green-700">
@@ -1385,22 +1440,19 @@ export default function CheckoutPage() {
                         </span>
                       </div>
                     )}
-                    <div className="flex justify-between border-t border-neutral-100 pt-2 text-sm font-medium">
-                      <span className="text-neutral-900">{t('common.total')}</span>
+                    <TaxBreakdown lines={summary?.taxLines} />
+                    <div className="flex flex-wrap justify-between gap-2 border-t border-neutral-100 pt-2 text-sm font-medium">
+                      <span className="text-neutral-900">{t(summary ? 'common.total' : 'checkout.estimateBeforeTax')}</span>
                       <span className="text-neutral-900">
                         {pricingKnown ? formatPrice(grandTotal) : t('common.notAvailable')}
                       </span>
                     </div>
                   </div>
 
-                  {/* Pre-contract disclosures: charge currency, cross-border duties
-                      and the fact that the total above is the amount payable. Sales
-                      tax is not itemised here; it is handled once the tax provider is
-                      integrated. */}
                   <div className="mt-4 space-y-1.5 border-t border-neutral-100 pt-4 text-[11px] leading-relaxed text-neutral-500">
                     <p>{t('checkout.disclosures.currency')}</p>
                     {shipping.country !== 'CA' && <p>{t('checkout.disclosures.customs')}</p>}
-                    <p>{t('checkout.disclosures.finalAmount')}</p>
+                    <p>{t(summary ? 'checkout.disclosures.finalAmount' : 'checkout.taxNotice')}</p>
                   </div>
                 </div>
               </div>

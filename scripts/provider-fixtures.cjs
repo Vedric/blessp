@@ -5,6 +5,11 @@ module.exports = function installProviderFixtures(app) {
   const database = new URL(process.env.DATABASE_URL);
   if (process.env.NODE_ENV !== 'test' || !/_(test|audit|ci)$/.test(database.pathname) || database.searchParams.get('schema') !== 'e2e') throw new Error('Provider simulation requires the isolated E2E schema.');
   const { Env } = require('../server/dist/core/config/env');
+  const { provinces, TaxRulesJsonSchema } = require('../server/dist/core/config/commerce.schema');
+  const regions = Object.fromEntries(provinces.map(region => [region, []]));
+  Env.TAX_RULES_JSON = TaxRulesJsonSchema.parse(JSON.stringify({
+    ...regions, ON: [{ code: 'HST', rateMilliPercent: 13000, taxShipping: true }],
+  }));
   Env.PAYPAL_CLIENT_ID = 'synthetic'; Env.PAYPAL_CLIENT_SECRET = 'synthetic'; Env.PAYPAL_WEBHOOK_ID = 'synthetic'; Env.PAYPAL_ENVIRONMENT = 'sandbox';
   // Keep the real Stripe signature verifier and all database writes.
   const Stripe = require('../server/node_modules/stripe');

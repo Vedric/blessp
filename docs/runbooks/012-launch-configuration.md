@@ -14,7 +14,19 @@ Déployer les migrations dans l’ordre sur une base préalablement sauvegardée
 
 `GET /api/v1/commerce/config` expose seulement devise et règles de livraison, sans cache. Le checkout affiche les tarifs selon le pays, bloque la préparation d’une nouvelle commande si la configuration ne peut pas être chargée et permet une nouvelle tentative. Le serveur recalcule le montant et refuse les pays absents avant toute réservation. Un rejeu idempotent d’une commande existante conserve son tarif enregistré.
 
-Le pays de facturation est indépendant du pays livré. Les taxes ne sont pas calculées par ce mécanisme : elles constituent un travail distinct avant commercialisation.
+Le pays de facturation est indépendant du pays livré. Pour le lancement, la production exige exactement une destination, le Canada.
+
+## Règles fiscales de la boutique
+
+Appliquer la migration additive `20261227010000_order_tax_snapshot` avant la nouvelle version. Les commandes historiques gardent leur total. Aucun recalcul rétroactif des taxes n’est effectué.
+
+1. Faire valider les inscriptions, les taxes sur les articles et le transport, le traitement des coupons et les justificatifs avec la personne qui tient la comptabilité. Consulter les [règles du lieu de fourniture de l’ARC](https://www.canada.ca/fr/agence-revenu/services/impot/entreprises/sujets/tps-tvh-entreprises/facturer-percevoir-lieu-fourniture.html) et le [calcul de Revenu Québec](https://www.revenuquebec.ca/fr/entreprises/taxes/tpstvh-et-tvq/perception-de-la-tps-et-de-la-tvq/calcul-des-taxes/).
+2. Définir `TAX_RULES_JSON` comme un objet JSON avec une liste explicite pour chaque code parmi AB, BC, MB, NB, NL, NS, NT, NU, ON, PE, QC, SK et YT. Une liste vide signifie que l’absence de prélèvement a été validée pour cette destination. Une destination absente bloque le démarrage en production.
+3. Chaque ligne contient `code` parmi GST, HST, PST, RST ou QST, `rateMilliPercent` en millièmes de pour cent et `taxShipping` pour inclure ou exclure la livraison. Exemple de syntaxe pour une seule ligne fictive de test à 5 % `{"code":"GST","rateMilliPercent":5000,"taxShipping":true}`. Utiliser les taux validés pour la date d’ouverture. Garder la date et la source de chaque changement. Aucun taux commercial n’est préinstallé.
+4. Utiliser uniquement pour des articles au même régime fiscal, avec prix hors taxe, remise marchand avant taxes et expédition à l’adresse de livraison. Chaque ligne est calculée indépendamment, puis arrondie au cent sur la commande. Le serveur fixe ce détail lors de la réservation. Avant paiement, comparer le détail, le total CAD et la demande au prestataire. Après paiement, contrôler la commande et le courriel, puis tester le remboursement.
+5. Les exonérations par article, les paniers mixtes, les taxes composées, la mise à jour automatique des taux et la production de factures fiscales ne sont pas prises en charge. Si le catalogue ou les obligations exigent ces fonctions, maintenir les ventes fermées et adapter le calcul. Les tableaux de bord de ventes suivent les encaissements incluant taxes et livraison. Les revenus produits excluent ces montants. Vérifier les remboursements partiels en comptabilité.
+
+En cas d’erreur de taux, suspendre les ventes et les nouvelles réservations. Vérifier les commandes en attente et les montants déjà débités avant de restaurer les règles validées. Ne pas rouvrir avec une ancienne version qui ignorerait les taxes.
 
 ## Support et emails
 
@@ -45,9 +57,9 @@ Cette interface demande un remboursement de tout le solde ; elle ne gère pas le
 
 ## Contrôle avant publication
 
-1. Compléter les mentions publiques FR/EN et préparer `config/launch.json` à partir du modèle. Ce dossier ne contient aucun secret et doit accompagner la version revue. Ne marquer les attestations `true` qu’après obtention des preuves correspondantes.
+1. Compléter les mentions publiques FR/EN et préparer `config/launch.json` à partir du modèle. Ce dossier ne contient aucun secret et doit accompagner la version revue. Ce dépôt est public. Utiliser uniquement les informations commerciales destinées à être publiées. Ne marquer les attestations `true` qu’après obtention des preuves correspondantes.
 2. Exécuter `npm run check:launch -- --static`. Le workflow de release exige ce résultat avant publication d’image.
-3. Depuis un terminal où les variables de l’environnement cible sont déjà installées, exécuter `npm run check:launch -- --staging` pour Stripe test, puis le contrôle sans option pour Stripe live au moment approprié. Ne jamais coller les secrets dans les rapports ni utiliser `set -x`.
+3. Le contrôle complet attend les comptes Google et Apple, PayPal, les paramètres push et les règles fiscales. Depuis un terminal où les variables de l’environnement cible sont déjà installées, exécuter `npm run check:launch -- --staging` pour Stripe test, puis le contrôle sans option pour Stripe live au moment approprié. Ne jamais coller les secrets dans les rapports ni utiliser `set -x`.
 4. Effectuer la recette fournisseurs, restauration, alertes, appareils physiques et charge. Le script vérifie des déclarations et la cohérence de configuration ; il ne certifie aucun de ces résultats.
 
 Le contrôle échoue volontairement aujourd’hui : dossier de revue absent et mentions incomplètes. Aucune validation fictive n’est enregistrée pour contourner ce blocage.

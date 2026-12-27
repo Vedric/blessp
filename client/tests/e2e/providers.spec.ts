@@ -89,10 +89,15 @@ test('blocked Google popup shows an actionable error and allows another attempt'
 async function prepareCheckout(page: Page, product?: { id: string }) {
   await sdk(page);
   if (!product) {
-    const response = await page.request.get('/api/v1/products?search=Classic%20Black%20Hoodie');
-    product = (await response.json()).data.find((p: { name: string }) => p.name === 'Classic Black Hoodie');
+    // Share neither reservations nor stock with another browser or a previous run.
+    const fixture = await db.product.create({ data: {
+      name: 'Checkout Hoodie ' + crypto.randomUUID(), category: 'hoodies', price: 8999,
+      sizes: ['M', 'L'], colors: ['Black'], picture: '/img/black_hoody_1.jpeg',
+      variants: { create: ['M', 'L'].map(size => ({ size, color: 'Black', stock: 1 })) },
+    } });
+    ownProducts.push(fixture.id);
+    product = fixture;
   }
-  if (!product) throw new Error('Checkout fixture missing');
   await page.goto(`/products/${product.id}`); await page.getByRole('button', { name: 'M', exact: true }).click();
   await page.getByRole('button', { name: 'Add to Cart', exact: true }).first().click(); await expect(page.getByText(/added to cart/i).first()).toBeVisible();
   await page.goto('/checkout'); await page.locator('#guest-email').fill(`paypal-browser-${crypto.randomUUID()}@example.com`);
@@ -113,6 +118,13 @@ async function checkout(page: Page) {
 }
 test('PayPal guest checkout approves, captures, confirms and restores the real order', async ({ page }) => {
   await checkout(page);
+  const due = page.getByRole('region', { name: 'Amount due' });
+  await expect(due).toContainText('HST (13 %)');
+  await expect(due).toContainText('$112.93 CAD');
+  await page.evaluate(() => {
+    const [item] = JSON.parse(localStorage.getItem('blessp_guest_cart')!);
+    localStorage.setItem('blessp_guest_cart', JSON.stringify([{ ...item, id: crypto.randomUUID() }]));
+  });
   await page.route('https://www.sandbox.paypal.com/**', async route => {
     const remoteId = new URL(route.request().url()).searchParams.get('token');
     const approved = await page.request.post(`/__e2e/paypal/approve/${remoteId}`); expect(approved.status()).toBe(204);
@@ -121,6 +133,9 @@ test('PayPal guest checkout approves, captures, confirms and restores the real o
   await page.getByRole('button', { name: 'Continue with PayPal', exact: true }).click(); await page.getByRole('link', { name: 'Return to the shop' }).click();
   await expect(page.getByText(/order confirmed/i).first()).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('blessp_checkout_pending'))).toBeNull();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('blessp_guest_cart') ?? '[]'))).toMatchObject([
+    { size: 'M', quantity: 1 },
+  ]);
 });
 test('PayPal cancellation on mobile preserves the order and permits releasing its reservation', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 }); await checkout(page);
@@ -169,7 +184,9 @@ for (const boundary of ['order', 'provider']) test(`lost ${boundary} response re
 test('card checkout keeps distinct billing after reload, retries a decline and waits for a verified event', async ({ page }) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 320, height: 640 });
+  await page.addInitScript(() => localStorage.setItem('preferred_currency', 'EUR'));
   await prepareCheckout(page);
+  await expect(page.getByText('Estimate before tax')).toBeVisible();
   await page.getByRole('radio', { name: /Card, Apple Pay or Google Pay/ }).check();
   await page.getByRole('checkbox', { name: /billing.*same/i }).click();
   await page.locator('#billing-country').selectOption('FR');
@@ -179,7 +196,30 @@ test('card checkout keeps distinct billing after reload, retries a decline and w
   await page.getByRole('button', { name: 'Continue to Payment' }).click();
   const pay = page.getByRole('button', { name: 'Place Order' });
   await expect(pay).toBeEnabled();
+  const due = page.getByRole('region', { name: 'Amount due' });
+  await expect(due).toContainText('HST (13 %)');
+  await expect(due).toContainText('$12.99 CAD');
+  await expect(due).toContainText('$112.93 CAD');
+  // Another tab adds one unit and a second variant after the reservation.
+  await page.evaluate(() => {
+    const [item] = JSON.parse(localStorage.getItem('blessp_guest_cart')!);
+    const pending = JSON.parse(sessionStorage.getItem('blessp_checkout_pending')!);
+    sessionStorage.setItem('blessp_checkout_pending', JSON.stringify({ ...pending, total: 1, taxLines: [], discount: 1 }));
+    localStorage.setItem('blessp_guest_cart', JSON.stringify([
+      { ...item, quantity: 2 }, { ...item, size: 'L', id: crypto.randomUUID() },
+    ]));
+  });
+  await page.route('**/orders/guest/lookup', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
   await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Could not verify the order');
+  await expect(pay).toBeDisabled();
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(due).toContainText('$112.93 CAD');
+  await expect(due).toContainText('HST (13 %)');
+  await expect(page.locator('main')).not.toContainText('$0.01 CAD');
+  await expect(page.locator('main').getByText(/^Checkout Hoodie [0-9a-f-]{36}$/)).toHaveCount(1);
+  await expect(page.locator('main')).toContainText('$89.99 CAD');
+  await expect(page.locator('main')).not.toContainText('$179.98 CAD');
   await expect(pay).toBeEnabled();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await pay.click();
@@ -191,11 +231,14 @@ test('card checkout keeps distinct billing after reload, retries a decline and w
   const pending = await page.evaluate(() => JSON.parse(sessionStorage.getItem('blessp_checkout_pending')!));
   const order = await db.order.findUniqueOrThrow({ where: { id: pending.orderId } });
   expect(order.paymentStatus).toBe('pending');
+  expect(order).toMatchObject({ taxCents: 1299, shippingCents: 995, totalCents: 11293 });
   expect(order.shippingAddress.country).toBe('CA');
   expect(order.billingAddress.country).toBe('FR');
   const lookup = page.waitForResponse('**/orders/guest/lookup');
   await pay.click();
   expect((await (await lookup).json()).data.paymentStatus).toBe('pending');
+  await expect(pay).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check my payment' })).toBeDisabled();
   await expect(page.getByText(/order confirmed/i)).toHaveCount(0);
   const Stripe = require('../../../server/node_modules/stripe');
   const data = JSON.stringify({ id: 'evt_' + crypto.randomUUID(), type: 'payment_intent.succeeded',
@@ -207,5 +250,13 @@ test('card checkout keeps distinct billing after reload, retries a decline and w
   await expect(page.getByText(/order confirmed/i).first()).toBeVisible();
   expect(await db.orderStatusHistory.count({ where: { orderId: order.id, status: 'paid' } })).toBe(1);
   expect(await db.emailOutbox.count({ where: { id: 'order-confirmation-' + order.id } })).toBe(1);
+  const receipt = await db.emailOutbox.findUniqueOrThrow({ where: { id: 'order-confirmation-' + order.id } });
+  expect(receipt.payload.html).toContain('HST (13 %)');
+  for (const amount of ['89.99', '9.95', '12.99', '112.93']) expect(receipt.payload.html).toContain(amount);
+  await expect(page.getByText('$112.93 CAD')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('blessp_guest_cart') ?? '[]'))).toMatchObject([
+    { size: 'M', quantity: 1 }, { size: 'L', quantity: 1 },
+  ]);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await page.evaluate(() => sessionStorage.getItem('blessp_checkout_pending'))).toBeNull();
 });

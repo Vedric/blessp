@@ -1,3 +1,5 @@
+import type { TaxLine } from '../../core/config/commerce.schema';
+
 export interface OrderItemResponse {
   id: string;
   productId: string | null;
@@ -16,6 +18,8 @@ export interface OrderResponse {
   guestEmail: string | null;
   totalCents: number;
   shippingCents: number;
+  taxCents: number;
+  taxLines: TaxLine[];
   discountCents: number;
   couponCode: string | null;
   status: string;

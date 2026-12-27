@@ -1,8 +1,16 @@
 # Lancer BLE$$ P en partant de zéro
 
-Guide mis à jour le 20 septembre 2026. L’établissement prévu est à Montréal, au Québec, Canada, selon la confirmation du porteur du projet. Aucun budget n’est prévu pour l’instant ; aucun domaine, hébergement, compte Stripe ou service email n’est encore disponible. L’entreprise n’est pas encore créée ; les produits sont déjà disponibles. La livraison sera limitée au Canada au lancement. L’identité juridique future, l’adresse exacte et les inscriptions fiscales restent à préciser. Les étapes ci-dessous sont à réaliser ; elles ne constituent pas une validation de production.
+La boutique est prévue à Montréal. Le lancement vise uniquement le Canada avec paiement en CAD. Les produits sont disponibles. La société, les fournisseurs, les prix et les quantités vendables restent à confirmer.
 
-Nous avancerons une étape à la fois. Tu fournis les décisions commerciales et ouvres les comptes à ton nom ; je prépare la configuration, les modifications du projet et les vérifications. Les achats et l’ouverture publique auront lieu après choix explicite du service et du coût. Aucun abonnement n’est nécessaire pour commencer à préciser le projet.
+## Ce que tu peux préparer pour 0 CAD
+
+1. Pars du [tableau des variantes](../config/catalogue.example.csv). Vérifie les huit fiches et les 32 lignes proposées avec les articles devant toi. Corrige les tailles et les couleurs, puis renseigne le prix et la quantité vendable. Note « non » pour les variantes exclues. Garde le fichier rempli hors du dépôt public.
+2. Pour commencer, réserve physiquement les pièces destinées aux ensembles. Compte chaque exemplaire une seule fois. Si une pièce est vendue seule et en ensemble sur le même stock, garde l’une des deux offres fermée jusqu’à la gestion d’un stock commun.
+3. Pèse un colis léger et un ensemble. Demande des devis depuis Montréal pour plusieurs destinations, y compris les régions éloignées. Les valeurs 9,95 CAD et 100 CAD servent à tester. Choisis ensuite un tarif national viable et un délai que tu peux tenir. Si un tarif unique ne convient pas, prévoir un calcul par zone avant ouverture.
+4. Je recommande de préparer un retour sous 30 jours pour les changements d’avis, avec étiquettes et sans usage, après contact par formulaire. Prévoir le retour à la charge de la boutique pour une erreur de préparation et examiner à part les frais des autres retours. Faire valider les conditions, les exceptions, les garanties et les modalités de remboursement avant publication. Le site ne génère pas d’étiquette.
+5. Pour le nom, je privilégie **shopblessp.ca**. Vérifie à nouveau sa disponibilité et les [conditions de CIRA](https://www.cira.ca/en/ca-domains/register-your-ca/) le jour de l’achat. Le nom reste une proposition. Attends d’avoir fixé le budget et la propriété du compte. Prévois une adresse de support sur le domaine une fois enregistré.
+
+Pour vérifier la feuille remplie depuis le dépôt, utilise `node scripts/check-catalogue.cjs artifacts/catalogue-a-renseigner.csv`. Ce contrôle ne publie rien. Un prix ou une quantité d’exemple ne constitue jamais une validation du stock.
 
 ## 1. Poser les bases de la boutique
 
@@ -36,7 +44,7 @@ La connexion Apple demande un Services ID associé à un App ID principal activ�
 
 Conserve la propriété des comptes, active leur authentification renforcée et conserve leurs moyens de récupération. Les clés privées seront installées dans les paramètres protégés de l’hébergement, jamais collées dans une conversation ou un fichier Git. Pour chaque console choisie, je pourrai ensuite indiquer précisément les écrans et champs à renseigner.
 
-**Résultat attendu :** services choisis, coût initial et récurrent compris, accès disponibles. Google/Apple pour la connexion et les outils marketing peuvent rester désactivés au lancement.
+**Résultat attendu :** services choisis, coût initial et récurrent compris, accès disponibles. Le lancement complet inclut Google, Apple, PayPal et les notifications par appareil. Les outils marketing restent facultatifs.
 
 ## 3. Monter une boutique de préproduction
 
@@ -56,9 +64,9 @@ Pour les emails, nous ajouterons les enregistrements DNS fournis par le prestata
 
 ## 5. Finaliser les règles et le catalogue
 
-Le calcul fiscal n’est pas encore implémenté. Une fois le traitement validé avec le responsable comptable, je pourrai adapter le calcul, l’affichage, les commandes, les justificatifs et les remboursements, puis tester des montants attendus par destination. Activer une option dans Stripe ne complète pas ce travail dans l’application.
+Le calcul par destination est disponible pour des prix hors taxe et un catalogue au régime uniforme. Aucun taux commercial n’est préinstallé. Fais valider la situation de la future entreprise, les règles par province et territoire, les coupons, le transport et les justificatifs. Suis ensuite le [guide de configuration](runbooks/012-launch-configuration.md).
 
-Nous alignerons les pages FR/EN avec l’identité réelle et les engagements retenus. Aujourd’hui, certains textes promettent des procédures que le site n’automatise pas. L’administration rembourse tout le solde restant ; si la politique impose des remboursements partiels ou par article, il faudra les implémenter et les tester.
+Complète les textes français et anglais sur les délais, les retours, la confidentialité et l’identité de l’entreprise. La boutique indique encore que les conditions restent à confirmer. Le contrôle de publication détecte ces mentions. L’administration rembourse le solde restant. Tester la procédure sur un colis réel et un retour avant ouverture.
 
 Nous renseignerons ensuite chaque produit et variante avec son prix et son stock réel. La remise en stock après retour nécessite une inspection et une décision explicite. Nous établirons une procédure utilisable pour préparer, expédier et traiter le retour d’une commande, y compris lorsqu’une étape est manuelle.
 
@@ -84,6 +92,6 @@ L’ouverture publique sera une étape explicite après examen du résultat. Auc
 
 ## Notre prochaine étape
 
-Montréal (Québec) est confirmé. Avec aucun budget prévu pour l’instant, poursuivre les développements et les tests locaux sans souscrire à des services. La livraison au Canada uniquement et l’entreprise encore en projet sont confirmées. Les produits et leurs photos sont déjà disponibles dans le dépôt : reprendre [les huit fiches existantes](CATALOGUE_EXISTANT.md), valider leurs prix et renseigner les quantités réelles par variante. Le code conserve CAD ; les frais, délais, retours et le traitement fiscal restent à définir avant ouverture. Nous comparerons les coûts avant de choisir les comptes à ouvrir ; cette confirmation ne valide aucun abonnement ni lancement commercial. Il n’est pas nécessaire de remplir toutes les étapes aujourd’hui.
+Commence par le comptage des produits et les devis de livraison. Les tests externes viendront sur une préproduction protégée. Ne communique ni mot de passe ni clé privée dans le dépôt ou par message.
 
 La [checklist de lancement](LAUNCH_CHECKLIST.md) reste la liste de référence des points ouverts. Ce guide donne leur ordre de traitement et ne coche aucune validation à ta place.

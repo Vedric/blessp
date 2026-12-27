@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { Package, ChevronRight, ArrowLeft, ShoppingBag, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
-import { useCurrency } from '@/context/CurrencyContext';
+import { formatCad as formatPrice } from '@/context/CurrencyContext';
 import { formatDate, cn } from '@/lib/utils';
 import type { Order, PaginatedResponse } from '@/lib/types';
 
@@ -34,7 +34,6 @@ export default function OrdersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const { formatPrice } = useCurrency();
 
   useEffect(() => {
     const fetchOrders = async () => {
