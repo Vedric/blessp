@@ -87,6 +87,19 @@ for (const language of ['en', 'fr']) test(`complete UI signup, verification, car
   await page.goto('/checkout'); await expect(page).toHaveURL(/\/shop$/);
   await login(page, email);
   await page.evaluate(() => localStorage.setItem('blessp_welcome_coupon', JSON.stringify({ code: 'PREVIOUS-CUSTOMER', percent: 10 })));
+  await page.addInitScript(() => {
+    if (location.pathname !== '/checkout') return;
+    const sample = () => {
+      const root = document.documentElement;
+      const shipping = document.getElementById('shipping-firstName')?.closest('form');
+      if (shipping) {
+        const overflow = root.scrollWidth - innerWidth;
+        root.dataset.peakOverflow = String(Math.max(overflow, Number(root.dataset.peakOverflow ?? 0)));
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
   await page.goto('/checkout'); await expect(page).toHaveURL(/\/checkout$/); await expect(page.locator('main')).toContainText('Classic Black Hoodie');
   await page.screenshot({ path: test.info().outputPath(`member-checkout-${language}.png`), fullPage: true });
   const welcome = await db.emailOutbox.findFirstOrThrow({ where: { AND: [
@@ -97,6 +110,7 @@ for (const language of ['en', 'fr']) test(`complete UI signup, verification, car
   const field = page.getByRole('textbox', { name: /enter code|entrez le code/i });
   await expect(field).toHaveValue('');
   await field.fill(offer);
+  await expect(page.locator('html')).toHaveAttribute('data-peak-overflow', '0');
   await fits(page);
   await page.getByRole('button', { name: /^(Apply|Appliquer)$/i }).click();
   await expect(page.getByText(offer, { exact: true })).toBeVisible();

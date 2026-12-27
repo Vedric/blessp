@@ -51,16 +51,10 @@ const stripeAppearance: Appearance = {
 
 const stepKeys = ['checkout.steps.shipping', 'checkout.steps.payment', 'checkout.steps.confirmation'];
 
-const slideVariants = {
-  enter: (direction: number) => ({
-    x: direction > 0 ? 300 : -300,
-    opacity: 0,
-  }),
-  center: { x: 0, opacity: 1 },
-  exit: (direction: number) => ({
-    x: direction < 0 ? 300 : -300,
-    opacity: 0,
-  }),
+const stepVariants = {
+  enter: { opacity: 0 },
+  center: { opacity: 1 },
+  exit: { opacity: 0 },
 };
 
 interface ShippingForm {
@@ -293,7 +287,6 @@ export default function CheckoutPage() {
   const [paymentProvider, setPaymentProvider] = useState<'stripe' | 'paypal'>(restored?.provider === 'paypal' || (!restored && !isStripeConfigured) ? 'paypal' : 'stripe');
   const [paypalAvailable, setPaypalAvailable] = useState(false);
   const [paypalApprovalUrl, setPaypalApprovalUrl] = useState('');
-  const [direction, setDirection] = useState(1);
   const [shipping, setShipping] = useState<ShippingForm>(restored?.shipping ?? emptyShipping);
   const [billing, setBilling] = useState<ShippingForm>(restored?.billing ?? emptyShipping);
   const [billingSameAsShipping, setBillingSameAsShipping] = useState(!restored?.billing);
@@ -444,7 +437,6 @@ export default function CheckoutPage() {
   }, [items, currentStep, navigate, authLoading, cartLoading, restored]);
 
   const goNext = () => {
-    setDirection(1);
     setCurrentStep((s) => Math.min(s + 1, stepKeys.length - 1));
   };
 
@@ -465,7 +457,6 @@ export default function CheckoutPage() {
       setRestoreFailed(false);
       setError('');
     }
-    setDirection(-1);
     setCurrentStep((s) => Math.max(s - 1, 0));
   };
 
@@ -666,16 +657,15 @@ export default function CheckoutPage() {
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
             {/* Main content */}
             <div className="min-h-[400px]">
-              <AnimatePresence mode="wait" custom={direction}>
+              <AnimatePresence mode="wait" initial={false}>
                 {currentStep === 0 && (
                   <motion.form
                     key="shipping"
-                    custom={direction}
-                    variants={slideVariants}
+                    variants={stepVariants}
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: 0.16 }}
                     onSubmit={handleShippingSubmit}
                   >
                     <h2 className="font-display text-2xl font-light text-neutral-900">
@@ -1045,12 +1035,11 @@ export default function CheckoutPage() {
                 {currentStep === 1 && (
                   <motion.div
                     key="payment"
-                    custom={direction}
-                    variants={slideVariants}
+                    variants={stepVariants}
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: 0.16 }}
                   >
                     <h2 className="font-display text-2xl font-light text-neutral-900">
                       {t('checkout.steps.payment')}
@@ -1119,12 +1108,11 @@ export default function CheckoutPage() {
                 {currentStep === 2 && (
                   <motion.div
                     key="confirmation"
-                    custom={direction}
-                    variants={slideVariants}
+                    variants={stepVariants}
                     initial="enter"
                     animate="center"
                     exit="exit"
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: 0.16 }}
                   >
                     {/* Header with checkmark */}
                     <div className="py-10 text-center">
