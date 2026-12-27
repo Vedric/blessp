@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
@@ -9,13 +9,10 @@ import {
   TrendingUp,
   Package,
   Star,
-  Trash2,
   ChevronRight,
-  ArrowUpRight,
-  ArrowDownRight,
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useCurrency } from '@/context/CurrencyContext';
+import { formatCad } from '@/context/CurrencyContext';
 import { cn } from '@/lib/utils';
 
 /* ── Types ── */
@@ -93,7 +90,7 @@ const statusStyles: Record<string, string> = {
 function KpiSkeleton() {
   return (
     <div className="animate-pulse border border-neutral-100 p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="h-9 w-9 rounded-full bg-neutral-100" />
         <div className="h-4 w-12 bg-neutral-100" />
       </div>
@@ -105,8 +102,8 @@ function KpiSkeleton() {
 
 function ChartSkeleton() {
   return (
-    <div className="animate-pulse border border-neutral-100 p-6">
-      <div className="h-5 w-32 bg-neutral-100" />
+    <div className="animate-pulse py-2">
+      <div className="h-5 w-32 max-w-full bg-neutral-100" />
       <div className="mt-6 flex items-end gap-1">
         {Array.from({ length: 14 }).map((_, i) => (
           <div
@@ -123,7 +120,7 @@ function ChartSkeleton() {
 function TableSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="animate-pulse border border-neutral-100 p-6">
-      <div className="h-5 w-40 bg-neutral-100" />
+      <div className="h-5 w-40 max-w-full bg-neutral-100" />
       <div className="mt-6 space-y-4">
         {Array.from({ length: rows }).map((_, i) => (
           <div key={i} className="flex items-center gap-4">
@@ -139,110 +136,102 @@ function TableSkeleton({ rows = 5 }: { rows?: number }) {
 
 /* ── Revenue chart (pure CSS) ── */
 
-function RevenueChart({
-  data,
-  period,
-  onPeriodChange,
-  formatPrice,
-  t,
-}: {
-  data: RevenueDataPoint[];
-  period: RevenuePeriod;
-  onPeriodChange: (p: RevenuePeriod) => void;
-  formatPrice: (cents: number) => string;
-  t: (key: string, opts?: Record<string, unknown>) => string;
-}) {
-  const maxRevenue = Math.max(...data.map((d) => d.revenueCents), 1);
-  const totalRevenue = data.reduce((sum, d) => sum + d.revenueCents, 0);
-  const totalOrders = data.reduce((sum, d) => sum + d.orderCount, 0);
-
-  // Determine label frequency based on period
-  const labelEvery = period === '7d' ? 1 : period === '30d' ? 5 : 10;
+function RevenueChart({ data }: { data: RevenueDataPoint[] }) {
+  const { t, i18n } = useTranslation();
+  const maxRevenue = Math.max(...data.map(point => point.revenueCents), 1);
+  const totalRevenue = data.reduce((sum, point) => sum + point.revenueCents, 0);
+  const totalOrders = data.reduce((sum, point) => sum + point.orderCount, 0);
+  // These are UTC calendar days from the API, independent of the viewer's time zone.
+  const day = new Intl.DateTimeFormat(i18n.resolvedLanguage, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const first = data[0];
+  const last = data.at(-1);
 
   return (
-    <div className="border border-neutral-100 p-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-sm font-medium tracking-widest text-neutral-500 uppercase">
-            {t('admin.dashboard.revenue')}
-          </h2>
-          <p className="mt-1 text-2xl font-light text-neutral-900">
-            {formatPrice(totalRevenue)}
-          </p>
-          <p className="text-xs text-neutral-500">
-            {t('admin.dashboard.ordersInPeriod', { count: totalOrders })}
-          </p>
-        </div>
-        <div className="flex gap-1">
-          {(['7d', '30d', '90d'] as RevenuePeriod[]).map((p) => (
-            <button
-              key={p}
-              onClick={() => onPeriodChange(p)}
-              className={cn(
-                'px-3 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors',
-                period === p
-                  ? 'bg-neutral-900 text-white'
-                  : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100',
-              )}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
+    <>
+      <p className="mt-1 text-2xl font-light text-neutral-900">{formatCad(totalRevenue)}</p>
+      <p className="text-xs text-neutral-500">
+        {t('admin.dashboard.ordersInPeriod', { count: totalOrders })}
+      </p>
+      <div className="mt-6 flex h-44 items-end gap-px border-b border-neutral-200" aria-hidden="true">
+        {data.map(point => (
+          <div
+            key={point.date}
+            data-revenue-day={point.date}
+            title={day.format(new Date(point.date)) + ' · ' + formatCad(point.revenueCents)}
+            className="min-w-0 flex-1 bg-[#80603c]"
+            style={{ height: String(100 * point.revenueCents / maxRevenue) + '%', minHeight: point.revenueCents > 0 ? 1 : 0 }}
+          />
+        ))}
       </div>
-
-      {/* Bar chart */}
-      <div className="mt-6 flex items-end gap-[2px]" style={{ height: 180 }}>
-        {data.map((point, i) => {
-          const height = maxRevenue > 0 ? (point.revenueCents / maxRevenue) * 100 : 0;
-          return (
-            <div
-              key={point.date}
-              className="group relative flex flex-1 flex-col items-center"
-              style={{ height: '100%' }}
-            >
-              {/* Tooltip */}
-              <div className="pointer-events-none absolute -top-16 left-1/2 z-10 hidden -translate-x-1/2 whitespace-nowrap border border-neutral-100 bg-white px-3 py-2 text-xs shadow-sm group-hover:block">
-                <p className="font-medium text-neutral-900">
-                  {formatPrice(point.revenueCents)}
-                </p>
-                <p className="text-neutral-500">
-                  {point.orderCount} order{point.orderCount !== 1 ? 's' : ''}
-                </p>
-                <p className="text-neutral-500">
-                  {new Date(point.date).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                  })}
-                </p>
-              </div>
-
-              {/* Bar */}
-              <div className="mt-auto w-full">
-                <div
-                  className="w-full bg-[#a07a52]/70 transition-colors group-hover:bg-[#a07a52]"
-                  style={{
-                    height: `${Math.max(height, 2)}%`,
-                    minHeight: point.revenueCents > 0 ? '4px' : '1px',
-                  }}
-                />
-              </div>
-
-              {/* X-axis label */}
-              {i % labelEvery === 0 && (
-                <span className="mt-2 text-[10px] text-neutral-500">
-                  {new Date(point.date).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                  })}
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+      {first && last && (
+        <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-neutral-600">
+          <span>{day.format(new Date(first.date))}</span>
+          <span>{day.format(new Date(last.date))}</span>
+        </div>
+      )}
+      <details className="mt-2 text-sm">
+        <summary className="min-h-[44px] cursor-pointer py-3 font-medium">
+          {t('admin.dashboard.daily')}
+        </summary>
+        <table className="w-full table-fixed text-right text-xs" aria-label={t('admin.dashboard.daily')}>
+          <thead>
+            <tr>
+              <th className="w-1/4 text-left" scope="col">{t('admin.dashboard.date')}</th>
+              <th scope="col">{t('admin.dashboard.orders')}</th>
+              <th scope="col">{t('admin.dashboard.revenue')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map(point => (
+              <tr key={point.date} className="border-t border-neutral-100">
+                <th scope="row" className="py-2 text-left font-normal">
+                  <time dateTime={point.date}>{day.format(new Date(point.date))}</time>
+                </th>
+                <td>{point.orderCount}</td>
+                <td>{formatCad(point.revenueCents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </>
   );
+}
+
+// A failed request must never look like an empty store. Each section can
+// recover independently, including when a slower period request finishes late.
+function useDashboardData<T>(path: string, label: string) {
+  const { t } = useTranslation();
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ path: string; data?: T }>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setResult(undefined);
+    api.get<T>(path, { signal }).then(
+      data => { if (!signal.aborted) setResult({ path, data }); },
+      () => { if (!signal.aborted) setResult({ path }); },
+    );
+    return () => controller.abort();
+  }, [path, attempt]);
+
+  const loading = result?.path !== path;
+  const data = loading ? undefined : result.data;
+  const error = !loading && data == null ? (
+    <div role="alert" className="col-span-full space-y-3 p-4 text-sm">
+      <p>{t('admin.dashboard.unavailable', { section: label })}</p>
+      <button
+        type="button"
+        aria-label={t('common.retry') + ' · ' + label}
+        className="min-h-[44px] border px-4"
+        onClick={() => setAttempt(value => value + 1)}
+      >
+        {t('common.retry')}
+      </button>
+    </div>
+  ) : null;
+  return { data, loading, error };
 }
 
 /* ── Stars component ── */
@@ -266,142 +255,55 @@ function Stars({ rating }: { rating: number }) {
 /* ── Main component ── */
 
 export default function AdminDashboardPage() {
-  const { t } = useTranslation();
-  const { formatPrice } = useCurrency();
-
-  // Overview stats
-  const [overview, setOverview] = useState<OverviewStats | null>(null);
-  const [overviewLoading, setOverviewLoading] = useState(true);
-
-  // Revenue
-  const [revenue, setRevenue] = useState<RevenueDataPoint[]>([]);
-  const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>('30d');
-  const [revenueLoading, setRevenueLoading] = useState(true);
-
-  // Top products
-  const [topProducts, setTopProducts] = useState<TopProduct[]>([]);
-  const [topProductsLoading, setTopProductsLoading] = useState(true);
-
-  // Recent orders
-  const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
-  const [recentOrdersLoading, setRecentOrdersLoading] = useState(true);
-
-  // Reviews
-  const [reviews, setReviews] = useState<AdminReview[]>([]);
-  const [reviewsLoading, setReviewsLoading] = useState(true);
-  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
-
-  // Fetch overview stats
-  useEffect(() => {
-    api
-      .get<OverviewStats>('/analytics/overview')
-      .then((data) => setOverview(data))
-      .catch(() => {})
-      .finally(() => setOverviewLoading(false));
-  }, []);
-
-  // Fetch revenue data
-  const fetchRevenue = useCallback(async (period: RevenuePeriod) => {
-    setRevenueLoading(true);
-    try {
-      const data = await api.get<RevenueDataPoint[]>(
-        `/analytics/revenue?period=${period}`,
-      );
-      setRevenue(data);
-    } catch {
-      setRevenue([]);
-    } finally {
-      setRevenueLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchRevenue(revenuePeriod);
-  }, [revenuePeriod, fetchRevenue]);
-
-  // Fetch top products
-  useEffect(() => {
-    api
-      .get<TopProduct[]>('/analytics/top-products?limit=10')
-      .then((data) => setTopProducts(data))
-      .catch(() => {})
-      .finally(() => setTopProductsLoading(false));
-  }, []);
-
-  // Fetch recent orders
-  useEffect(() => {
-    api
-      .get<RecentOrder[]>('/analytics/recent-orders?limit=10')
-      .then((data) => setRecentOrders(data))
-      .catch(() => {})
-      .finally(() => setRecentOrdersLoading(false));
-  }, []);
-
-  // Fetch reviews
-  useEffect(() => {
-    api
-      .getRaw<{
-        data: AdminReview[];
-        pagination: { page: number; perPage: number; totalItems: number; totalPages: number };
-      }>('/reviews/admin/all?page=1&perPage=20')
-      .then((res) => setReviews(res.data))
-      .catch(() => {})
-      .finally(() => setReviewsLoading(false));
-  }, []);
-
-  const handleDeleteReview = async (reviewId: string) => {
-    setDeletingReviewId(reviewId);
-    try {
-      await api.delete(`/reviews/admin/${reviewId}`);
-      setReviews((prev) => prev.filter((r) => r.id !== reviewId));
-    } catch {
-      // Silently handle
-    } finally {
-      setDeletingReviewId(null);
-    }
-  };
-
-  const handlePeriodChange = (p: RevenuePeriod) => {
-    setRevenuePeriod(p);
-  };
+  const { t, i18n } = useTranslation();
+  const [period, setPeriod] = useState<RevenuePeriod>('30d');
+  const { data: overview, loading: overviewLoading, error: overviewError } =
+    useDashboardData<OverviewStats>('/analytics/overview', t('admin.dashboard.title'));
+  const revenue = useDashboardData<RevenueDataPoint[]>('/analytics/revenue?period=' + period, t('admin.dashboard.revenue'));
+  const { data: topProducts = [], loading: topProductsLoading, error: productsError } =
+    useDashboardData<TopProduct[]>('/analytics/top-products?limit=10', t('admin.dashboard.topProducts'));
+  const { data: recentOrders = [], loading: recentOrdersLoading, error: ordersError } =
+    useDashboardData<RecentOrder[]>('/analytics/recent-orders?limit=10', t('admin.dashboard.recentOrders'));
+  const { data: reviews = [], loading: reviewsLoading, error: reviewsError } =
+    useDashboardData<AdminReview[]>('/reviews/admin/all?page=1&perPage=20', t('admin.dashboard.recentReviews'));
 
   /* ── KPI cards data ── */
   const kpiCards: Array<{
     label: string;
     value: string | number;
     icon: typeof DollarSign;
-    trend: { direction: 'up' | 'down' | 'neutral'; label: string };
+    context: string;
   }> = overview
     ? [
         {
           label: t('admin.dashboard.totalRevenue'),
-          value: formatPrice(overview.totalRevenueCents),
+          value: formatCad(overview.totalRevenueCents),
           icon: DollarSign,
-          trend: { direction: 'up', label: t('admin.dashboard.allTime') },
+          context: t('admin.dashboard.allTime'),
         },
         {
           label: t('admin.dashboard.totalOrders'),
           value: overview.totalOrders.toLocaleString(),
           icon: ShoppingBag,
-          trend: { direction: 'up' as const, label: t('admin.dashboard.allTime') },
+          context: t('admin.dashboard.allTime'),
         },
         {
           label: t('admin.dashboard.customers'),
           value: overview.totalCustomers.toLocaleString(),
           icon: Users,
-          trend: { direction: 'up' as const, label: t('admin.dashboard.registered') },
+          context: t('admin.dashboard.registered'),
         },
         {
           label: t('admin.dashboard.avgOrderValue'),
-          value: formatPrice(overview.averageOrderValueCents),
+          value: formatCad(overview.averageOrderValueCents),
           icon: TrendingUp,
-          trend: { direction: 'neutral' as const, label: t('admin.dashboard.perOrder') },
+          context: t('admin.dashboard.perOrder'),
         },
       ]
     : [];
 
   return (
-    <div className="min-h-screen px-4 pt-32 pb-24 sm:px-6">
+    <div className="min-h-screen [overflow-wrap:anywhere] px-4 pt-32 pb-24 sm:px-6">
       <div className="mx-auto max-w-6xl">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -415,7 +317,7 @@ export default function AdminDashboardPage() {
 
           {/* ── KPI Cards ── */}
           <motion.div
-            className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
             initial="hidden"
             animate="visible"
             variants={stagger}
@@ -424,24 +326,18 @@ export default function AdminDashboardPage() {
               ? Array.from({ length: 4 }).map((_, i) => (
                   <KpiSkeleton key={i} />
                 ))
-              : kpiCards.map((card) => (
+              : overviewError ?? kpiCards.map((card) => (
                   <motion.div
                     key={card.label}
                     variants={fadeUp}
                     className="border border-neutral-100 p-6 transition-colors hover:border-neutral-200"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#a07a52]/10">
                         <card.icon className="h-4 w-4 text-[#80603c]" />
                       </div>
                       <span className="flex items-center gap-1 text-xs text-neutral-500">
-                        {card.trend.direction === 'up' && (
-                          <ArrowUpRight className="h-3 w-3 text-green-500" />
-                        )}
-                        {card.trend.direction === 'down' && (
-                          <ArrowDownRight className="h-3 w-3 text-red-500" />
-                        )}
-                        {card.trend.label}
+                        {card.context}
                       </span>
                     </div>
                     <p className="mt-4 text-2xl font-light text-neutral-900">
@@ -461,21 +357,34 @@ export default function AdminDashboardPage() {
             animate="visible"
             variants={fadeUp}
           >
-            {revenueLoading ? (
-              <ChartSkeleton />
-            ) : (
-              <RevenueChart
-                data={revenue}
-                period={revenuePeriod}
-                onPeriodChange={handlePeriodChange}
-                formatPrice={formatPrice}
-                t={t}
-              />
-            )}
+            <div className="border border-neutral-100 p-4 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-medium tracking-widest text-neutral-500 uppercase">
+                  {t('admin.dashboard.revenue')}
+                </h2>
+                <div className="flex flex-wrap gap-1">
+                  {(['7d', '30d', '90d'] as const).map(value => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={period === value}
+                      onClick={() => setPeriod(value)}
+                      className="min-h-[44px] bg-neutral-50 px-3 text-xs font-medium text-neutral-700 aria-pressed:bg-neutral-900 aria-pressed:text-white"
+                    >
+                      {t('admin.dashboard.period', { count: parseInt(value, 10) })}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="mt-2 text-sm text-neutral-600">{t('admin.dashboard.basis')}</p>
+              {revenue.loading && <ChartSkeleton />}
+              {revenue.error}
+              {revenue.data && <RevenueChart key={period} data={revenue.data} />}
+            </div>
           </motion.div>
 
           {/* ── Two column layout: Top Products + Recent Orders ── */}
-          <div className="mt-8 grid gap-8 lg:grid-cols-2">
+          <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-2">
             {/* Top Products */}
             <motion.div
               initial="hidden"
@@ -484,21 +393,22 @@ export default function AdminDashboardPage() {
             >
               {topProductsLoading ? (
                 <TableSkeleton />
-              ) : (
-                <div className="border border-neutral-100 p-6">
-                  <div className="flex items-center justify-between">
+              ) : productsError ?? (
+                <div className="border border-neutral-100 p-4 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-medium tracking-widest text-neutral-500 uppercase">
                       {t('admin.dashboard.topProducts')}
                     </h2>
                     <Link
                       to="/admin/products"
-                      className="flex items-center gap-1 text-xs text-neutral-500 transition-colors hover:text-neutral-900"
+                      className="flex min-h-[44px] items-center gap-1 text-xs text-neutral-600 transition-colors hover:text-neutral-900"
                     >
                       {t('admin.dashboard.viewAll')}
                       <ChevronRight className="h-3 w-3" />
                     </Link>
                   </div>
 
+                  <p className="mt-2 text-sm text-neutral-600">{t('admin.dashboard.productBasis')}</p>
                   <div className="mt-6 space-y-3">
                     {topProducts.length === 0 ? (
                       <p className="py-8 text-center text-sm text-neutral-500">
@@ -508,21 +418,21 @@ export default function AdminDashboardPage() {
                       topProducts.map((product, i) => (
                         <div
                           key={product.productId ?? i}
-                          className="flex items-center gap-4"
+                          className="flex flex-wrap items-center gap-2"
                         >
                           <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center text-xs font-medium text-neutral-500">
                             {i + 1}
                           </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-neutral-900">
+                          <div className="min-w-0 flex-[1_1_8rem]">
+                            <p className="text-sm font-medium text-neutral-900">
                               {product.productName}
                             </p>
                             <p className="text-xs text-neutral-500">
                               {t('admin.dashboard.sold', { count: product.totalQuantity })}
                             </p>
                           </div>
-                          <span className="flex-shrink-0 text-sm font-medium text-neutral-700">
-                            {formatPrice(product.totalRevenueCents)}
+                          <span className="ml-auto max-w-full text-sm font-medium text-neutral-700">
+                            {formatCad(product.totalRevenueCents)}
                           </span>
                         </div>
                       ))
@@ -540,15 +450,15 @@ export default function AdminDashboardPage() {
             >
               {recentOrdersLoading ? (
                 <TableSkeleton />
-              ) : (
-                <div className="border border-neutral-100 p-6">
-                  <div className="flex items-center justify-between">
+              ) : ordersError ?? (
+                <div className="border border-neutral-100 p-4 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-medium tracking-widest text-neutral-500 uppercase">
                       {t('admin.dashboard.recentOrders')}
                     </h2>
                     <Link
                       to="/admin/orders"
-                      className="flex items-center gap-1 text-xs text-neutral-500 transition-colors hover:text-neutral-900"
+                      className="flex min-h-[44px] items-center gap-1 text-xs text-neutral-600 transition-colors hover:text-neutral-900"
                     >
                       {t('admin.dashboard.viewAll')}
                       <ChevronRight className="h-3 w-3" />
@@ -566,19 +476,19 @@ export default function AdminDashboardPage() {
                         return (
                           <div
                             key={order.id}
-                            className="flex items-center gap-3"
+                            className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-neutral-100 pb-3 last:border-0"
                           >
                             <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-neutral-50">
                               <Package className="h-3.5 w-3.5 text-neutral-500" />
                             </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium text-neutral-900">
-                                {order.customerName}
+                            <div className="min-w-0 flex-[1_1_10rem]">
+                              <p className="text-sm font-medium text-neutral-900">
+                                {order.customerName === 'Guest' ? t('admin.dashboard.guest') : order.customerName}
                               </p>
                               <p className="text-xs text-neutral-500">
                                 {t('admin.orders.itemCount', { count: order.itemCount })}
                                 {' \u00b7 '}
-                                {new Date(order.createdAt).toLocaleDateString('en-US', {
+                                {new Date(order.createdAt).toLocaleDateString(i18n.resolvedLanguage, {
                                   month: 'short',
                                   day: 'numeric',
                                 })}
@@ -586,14 +496,14 @@ export default function AdminDashboardPage() {
                             </div>
                             <span
                               className={cn(
-                                'flex-shrink-0 border px-2 py-0.5 text-[10px] font-medium uppercase',
+                                'max-w-full border px-2 py-0.5 text-[10px] font-medium uppercase',
                                 statusClass,
                               )}
                             >
                               {t(`orders.status.${order.status}`)}
                             </span>
-                            <span className="flex-shrink-0 text-sm font-medium text-neutral-700">
-                              {formatPrice(order.totalCents)}
+                            <span className="ml-auto max-w-full text-sm font-medium text-neutral-700">
+                              {formatCad(order.totalCents)}
                             </span>
                           </div>
                         );
@@ -614,15 +524,16 @@ export default function AdminDashboardPage() {
           >
             {reviewsLoading ? (
               <TableSkeleton rows={6} />
-            ) : (
-              <div className="border border-neutral-100 p-6">
-                <div className="flex items-center justify-between">
+            ) : reviewsError ?? (
+              <div className="border border-neutral-100 p-4 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-medium tracking-widest text-neutral-500 uppercase">
                     {t('admin.dashboard.recentReviews')}
                   </h2>
-                  <span className="text-xs text-neutral-500">
-                    {t('admin.dashboard.reviewCount', { count: reviews.length })}
-                  </span>
+                  <Link to="/admin/reviews" className="flex min-h-[44px] items-center gap-1 text-xs text-neutral-600 hover:text-neutral-900">
+                    {t('admin.dashboard.viewAll')}
+                    <ChevronRight className="h-3 w-3" />
+                  </Link>
                 </div>
 
                 <div className="mt-6 space-y-4">
@@ -641,7 +552,7 @@ export default function AdminDashboardPage() {
                           {review.user.lastName[0]}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="text-sm font-medium text-neutral-900">
                               {review.user.firstName} {review.user.lastName}
                             </span>
@@ -661,24 +572,13 @@ export default function AdminDashboardPage() {
                             </p>
                           )}
                           <p className="mt-1 text-xs text-neutral-500">
-                            {new Date(review.createdAt).toLocaleDateString('en-US', {
+                            {new Date(review.createdAt).toLocaleDateString(i18n.resolvedLanguage, {
                               year: 'numeric',
                               month: 'short',
                               day: 'numeric',
                             })}
                           </p>
                         </div>
-                        <button
-                          onClick={() => handleDeleteReview(review.id)}
-                          disabled={deletingReviewId === review.id}
-                          className={cn(
-                            'flex-shrink-0 p-2 text-neutral-300 transition-colors hover:text-red-500',
-                            deletingReviewId === review.id && 'cursor-not-allowed opacity-50',
-                          )}
-                          title={t('admin.reviews.deleteReview')}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
                       </div>
                     ))
                   )}

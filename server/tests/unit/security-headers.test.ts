@@ -15,6 +15,16 @@ describe('CSP and HTTPS enforcement', () => {
     const csp = response.headers['content-security-policy'];
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");
+    const sources = (name: string) => csp.split('; ').find((directive: string) => directive.startsWith(name + ' '))?.split(' ').slice(1);
+    expect(sources('connect-src')).toEqual(expect.arrayContaining(['https://accounts.google.com/gsi/', 'https://api.stripe.com']));
+    expect(sources('style-src')).toContain('https://accounts.google.com/gsi/style');
+    for (const directive of ['script-src', 'frame-src']) {
+      const policy = sources(directive);
+      expect(policy).toEqual(expect.arrayContaining(['https://js.stripe.com', 'https://*.js.stripe.com']));
+      for (const broad of ['*', 'https:', 'https://*.stripe.com', "'unsafe-inline'", "'unsafe-eval'"]) {
+        expect(policy).not.toContain(broad);
+      }
+    }
     if (environment === 'production') {
       expect(csp).toContain('upgrade-insecure-requests');
       expect(response.headers['strict-transport-security']).toContain('max-age=63072000');

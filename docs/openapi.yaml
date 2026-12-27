@@ -5367,6 +5367,7 @@ components:
       properties:
         totalRevenueCents:
           type: integer
+          description: Amount collected in CAD cents including taxes and shipping, less refunds.
           example: 12500000
         totalOrders:
           type: integer
@@ -5390,6 +5391,7 @@ components:
           example: '2025-10-15'
         revenueCents:
           type: integer
+          description: Amount collected in CAD cents including taxes and shipping, less refunds, grouped by the UTC order creation date.
           example: 450000
         orderCount:
           type: integer
@@ -5413,6 +5415,7 @@ components:
           example: 156
         totalRevenueCents:
           type: integer
+          description: Product sales in CAD cents after allocated discounts and refunds, excluding shipping and taxes.
           example: 4664400
     RecentOrder:
       type: object
@@ -5445,6 +5448,7 @@ components:
           $ref: '#/components/schemas/OrderStatus'
         itemCount:
           type: integer
+          description: Sum of all item quantities in this order.
           example: 3
         createdAt:
           type: string
