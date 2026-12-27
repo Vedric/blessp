@@ -36,11 +36,29 @@ test('MFA enrollment, authenticator login and single-use recovery code work in t
   test.setTimeout(60000); const user = await member(); await page.setViewportSize({ width: 390, height: 844 });
   await login(page, user.email); await page.goto('/profile'); await page.getByRole('button', { name: 'Enable two-factor authentication', exact: true }).click();
   const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible();
+  const checkSmallScreen = async () => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => document.documentElement.style.fontSize = '200%');
+    await expect.poll(() => dialog.evaluate(el => [...el.querySelectorAll('*')].every(node =>
+      node.clientWidth === 0 || node.scrollWidth <= node.clientWidth + 1))).toBe(true);
+    await page.setViewportSize({ width: 667, height: 320 });
+    const last = dialog.getByRole('button').last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await page.evaluate(() => document.documentElement.style.fontSize = '100%');
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+  await checkSmallScreen();
   const setupResponse = page.waitForResponse(r => r.url().endsWith('/auth/mfa/setup') && r.request().method() === 'POST');
   await dialog.getByRole('button', { name: /enable/i }).click();
   const setup = (await (await setupResponse).json()).data; const secret = new URL(setup.otpauthUrl).searchParams.get('secret')!;
+  await expect(page.locator('#mfa-code')).toBeVisible();
+  await expect(dialog.getByRole('heading')).toBeFocused();
+  await checkSmallScreen();
   await page.locator('#mfa-code').fill(totp(secret)); await dialog.getByRole('button', { name: /verify/i }).click();
   const codes = page.getByRole('list', { name: 'Recovery codes' }).locator('li'); await expect(codes).toHaveCount(10);
+  await expect(dialog.getByRole('heading')).toBeFocused();
+  await checkSmallScreen();
   const backup = (await codes.first().textContent())!;
   await dialog.getByRole('button', { name: 'Close', exact: true }).last().click(); await expect(dialog).toHaveCount(0);
   await credentials(page, user.email); await page.locator('#mfa-token').fill(totp(secret)); await page.locator('main form button[type=submit]').click(); await expect(page).not.toHaveURL(/\/signin/);

@@ -51,6 +51,15 @@
 }
 
 @layer components {
+  /* A delayed consent prompt must not cover an open drawer or interrupt
+     keyboard navigation in a modal. Restore it when the last dialog closes. */
+  body:has([aria-modal="true"]) .cookie-banner { display: none; }
+  .cookie-banner {
+    /* Keep focus rings and the entire touch target inside the scroll area. */
+    scroll-padding-block: 8px;
+    padding: min(1.25rem, 4dvh) min(2.5rem, 5vw);
+    padding-bottom: max(env(safe-area-inset-bottom), min(1.25rem, 4dvh));
+  }
   .store-header {
     container-type: inline-size;
   }

@@ -430,23 +430,6 @@ export default function CheckoutPage() {
     return () => { cancelled = true; };
   }, [authLoading, isAuthenticated, restored, user?.id, restoreAttempt]);
 
-  // Preload the welcome coupon code into the promo field if the user has one
-  // but has not yet applied or removed it.
-  useEffect(() => {
-    if (appliedCoupon || promoCode) return;
-    try {
-      const raw = localStorage.getItem('blessp_welcome_coupon');
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as { code?: string };
-      if (parsed.code) {
-        setPromoCode(parsed.code);
-        setPromoOpen(true);
-      }
-    } catch {
-      // ignore parse errors
-    }
-  }, [appliedCoupon, promoCode]);
-
   useEffect(() => {
     if (!authLoading && !cartLoading && items.length === 0 && currentStep === 0 && !restored) {
       // Do not navigate away if we are showing the confirmation (step 2) or
@@ -680,7 +663,7 @@ export default function CheckoutPage() {
             ))}
           </div>
 
-          <div className="grid gap-12 lg:grid-cols-[1fr_380px]">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
             {/* Main content */}
             <div className="min-h-[400px]">
               <AnimatePresence mode="wait" custom={direction}>
@@ -1321,8 +1304,8 @@ export default function CheckoutPage() {
 
             {/* Order Summary Sidebar */}
             {(currentStep === 0 || (currentStep === 1 && summary)) && (
-              <div className="lg:sticky lg:top-32 lg:self-start">
-                <div className="border border-neutral-100 p-6">
+              <div className="min-w-0 [overflow-wrap:anywhere] lg:sticky lg:top-32 lg:self-start">
+                <div className="border border-neutral-100 p-[min(1.5rem,5vw)]">
                   <h3 className="text-xs font-medium tracking-widest text-neutral-900 uppercase">
                     {t('checkout.orderSummary')}
                   </h3>
@@ -1358,8 +1341,8 @@ export default function CheckoutPage() {
 
                   {currentStep === 0 && <div className="mt-6 border-t border-neutral-100 pt-4">
                     {appliedCoupon ? (
-                      <div className="flex items-center justify-between rounded bg-green-50 px-3 py-2">
-                        <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-between gap-2 rounded bg-green-50 px-3 py-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
                           <Tag className="h-3.5 w-3.5 text-green-700" />
                           <span className="text-sm font-medium text-green-700">
                             {appliedCoupon.coupon.code}
@@ -1372,7 +1355,7 @@ export default function CheckoutPage() {
                         </div>
                         <button
                           onClick={handleRemovePromo}
-                          className="flex h-8 w-8 shrink-0 items-center justify-center text-green-700 transition-colors hover:text-green-800"
+                          className="flex h-[44px] w-[44px] shrink-0 items-center justify-center text-green-700 transition-colors hover:text-green-800"
                           aria-label={t('checkout.removePromoCode')}
                         >
                           <X className="h-4 w-4" />
@@ -1382,29 +1365,32 @@ export default function CheckoutPage() {
                       <>
                         <button
                           type="button"
+                          aria-expanded={promoOpen}
                           onClick={() => setPromoOpen(!promoOpen)}
-                          className="flex items-center gap-1.5 text-xs font-medium tracking-widest text-neutral-500 uppercase transition-colors hover:text-neutral-700"
+                          className="flex min-h-[44px] items-center gap-1.5 text-xs font-medium tracking-widest text-neutral-500 uppercase transition-colors hover:text-neutral-700"
                         >
                           <Tag className="h-3.5 w-3.5" />
                           {t('checkout.havePromoCode')}
                         </button>
 
                         {promoOpen && (
-                          <div className="mt-3 flex gap-2">
+                          <div className="mt-3 flex flex-wrap gap-2">
                             <input
+                              size={12}
+                              aria-label={t('checkout.enterCode')}
                               value={promoCode}
                               onChange={(e) => {
                                 setPromoCode(e.target.value);
                                 setPromoError('');
                               }}
                               placeholder={t('checkout.enterCode')}
-                              className="flex-1 border border-neutral-200 bg-transparent px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none transition-colors"
+                              className="min-h-[44px] w-full min-w-0 max-w-full flex-[1_1_10rem] border border-neutral-200 bg-transparent px-3 py-2 text-base text-neutral-900 placeholder:text-neutral-500 focus:border-neutral-900 focus:outline-none transition-colors"
                             />
                             <button
                               type="button"
                               onClick={handleApplyPromo}
                               disabled={promoLoading || !promoCode.trim()}
-                              className="border border-neutral-900 bg-neutral-900 px-4 py-2 text-xs font-medium tracking-widest text-white uppercase transition-colors hover:bg-neutral-800 disabled:opacity-50"
+                              className="min-h-[44px] max-w-full flex-auto border border-neutral-900 bg-neutral-900 px-4 py-2 text-xs font-medium tracking-widest text-white uppercase transition-colors hover:bg-neutral-800 disabled:opacity-50"
                             >
                               {promoLoading ? '...' : t('common.apply')}
                             </button>

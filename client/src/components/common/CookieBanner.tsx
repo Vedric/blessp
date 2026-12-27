@@ -51,9 +51,9 @@ export function CookieBanner() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: '100%', opacity: 0 }}
           transition={{ duration: 0.4, ease: [0.19, 1, 0.22, 1] }}
-          className="fixed bottom-0 left-0 right-0 z-50 border-t border-neutral-100 bg-white px-6 py-5 shadow-lg md:flex md:items-center md:justify-between md:px-10"
+          className="cookie-banner fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-wrap items-center justify-between gap-4 overflow-y-auto overscroll-contain border-t border-neutral-100 bg-white shadow-lg [overflow-wrap:anywhere]"
         >
-          <p className="mb-4 text-sm text-neutral-600 md:mb-0 md:mr-8">
+          <p className="min-w-0 flex-[1_1_28rem] text-sm text-neutral-600">
             {t('cookie.message')}{' '}
             <Link
               to="/privacy"
@@ -62,11 +62,11 @@ export function CookieBanner() {
               {t('cookie.learnMore')}
             </Link>
           </p>
-          <div className="flex gap-3">
-            <Button ref={rejectButton} variant="ghost" size="sm" onClick={handleReject}>
+          <div className="flex max-w-full flex-wrap gap-3">
+            <Button ref={rejectButton} variant="ghost" size="sm" className="min-h-[44px] max-w-full flex-auto scroll-my-2" onClick={handleReject}>
               {t('cookie.reject')}
             </Button>
-            <Button variant="primary" size="sm" onClick={handleAccept}>
+            <Button variant="primary" size="sm" className="min-h-[44px] max-w-full flex-auto scroll-my-2" onClick={handleAccept}>
               {t('cookie.accept')}
             </Button>
           </div>

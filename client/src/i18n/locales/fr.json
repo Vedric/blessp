@@ -46,17 +46,6 @@
       "disable": "Désactiver l’authentification à deux facteurs"
     }
   },
-  "welcomeCoupon": {
-    "title": "Bienvenue chez BLE$$ P",
-    "message": "Voici {{percent}}% de réduction sur votre première commande, cadeau de la maison. Code à usage unique à saisir au paiement.",
-    "codeLabel": "Votre code",
-    "copy": "Copier",
-    "copied": "Copié",
-    "copyFailed": "Impossible de copier le code",
-    "terms": "Usage unique. Valable 30 jours. Un par personne.",
-    "dismiss": "Fermer",
-    "dontShowAgain": "Ne plus afficher"
-  },
   "common": {
     "notAvailable": "N/D",
     "home": "Accueil",
