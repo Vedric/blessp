@@ -47,7 +47,7 @@ export function CurrencySelector({ placement = 'below' }: { placement?: 'above' 
         aria-expanded={isOpen}
         aria-controls={isOpen ? optionsId : undefined}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex h-5 items-center gap-1 text-[13px] font-medium tracking-wider text-neutral-600 transition-colors hover:text-neutral-900"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 text-[13px] font-medium tracking-wider text-neutral-600 transition-colors hover:text-neutral-900"
         aria-label={t('currency.select')}
       >
         <span>{current.code}</span>
@@ -60,7 +60,7 @@ export function CurrencySelector({ placement = 'below' }: { placement?: 'above' 
         {isOpen && (
           <motion.div
             id={optionsId}
-            className={`absolute right-0 z-50 ${placement === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'} w-28 overflow-hidden border border-neutral-100 bg-white shadow-lg`}
+            className={`absolute right-0 z-50 ${placement === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'} max-h-[calc(100dvh-6rem)] w-28 overflow-y-auto overscroll-contain border border-neutral-100 bg-white shadow-lg`}
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
@@ -74,7 +74,7 @@ export function CurrencySelector({ placement = 'below' }: { placement?: 'above' 
                   triggerRef.current?.focus();
                   setIsOpen(false);
                 }}
-                className={`flex w-full items-center justify-between px-3 py-2 text-xs font-medium tracking-wider transition-colors ${
+                className={`flex min-h-[44px] w-full items-center justify-between px-3 py-2 text-xs font-medium tracking-wider transition-colors ${
                   currency === opt.code
                     ? 'bg-neutral-50 text-neutral-900'
                     : 'text-neutral-500 hover:bg-neutral-50 hover:text-neutral-900'

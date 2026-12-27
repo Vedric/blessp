@@ -71,7 +71,7 @@ export default function HomePage() {
   }, [attempt]);
 
   return (
-    <div className="min-h-screen bg-[#fcfbf8]">
+    <div className="min-h-screen bg-[#fcfbf8] [overflow-wrap:anywhere]">
       <section className="campaign-hero">
         <img src={useOriginalCover ? '/img/blessp_story.jpeg' : '/img/blessp_story-cover.webp'} alt="" aria-hidden="true" width={2048} height={1574} fetchPriority="high" decoding="async" onError={() => setUseOriginalCover(true)} className="absolute inset-0 h-full w-full object-cover" />
         <video ref={heroVideo} autoPlay={playHero} onPlay={() => setHeroPlaying(true)} onPlaying={() => setHeroReady(true)} onPause={() => setHeroPlaying(false)} preload="none" aria-hidden="true" muted loop playsInline style={{ opacity: heroReady ? 1 : 0 }} className="absolute inset-0 h-full w-full object-cover">
@@ -91,11 +91,11 @@ export default function HomePage() {
             <p>{t('home.editorial.eyebrow')}</p><span className="hidden sm:block">{t('home.editorial.signature')}</span>
           </div>
           <div className="campaign-copy py-8 sm:py-14 md:py-16">
-            <h1 className="font-display text-[clamp(4rem,12vw,10.5rem)] font-medium leading-none tracking-[-0.06em] text-white">BLE$$ P</h1>
+            <h1 className="font-display text-[min(20vw,clamp(4rem,12vw,10.5rem))] font-medium leading-none tracking-[-0.06em] text-white">BLE$$ P</h1>
             <p className="mt-4 max-w-xl font-display text-2xl italic leading-snug text-[#eee4d4] sm:text-4xl md:text-5xl">{t('home.editorial.headline')}</p>
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-white">{t('home.editorial.description')}</p>
             <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-3 sm:mt-9">
-              <Link to="/shop" className="group inline-flex min-h-12 items-center justify-between gap-4 sm:gap-8 bg-[#f2e8d7] px-6 py-4 text-xs font-semibold uppercase tracking-widest text-neutral-950 transition-colors hover:bg-white">{t('home.shopCollection')}<ArrowUpRight className="h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" aria-hidden="true" /></Link>
+              <Link to="/shop" className="group inline-flex min-h-12 max-w-full items-center justify-between gap-[min(1rem,4vw)] sm:gap-8 bg-[#f2e8d7] px-[min(1.5rem,6vw)] py-4 text-xs font-semibold uppercase tracking-widest text-neutral-950 transition-colors hover:bg-white">{t('home.shopCollection')}<ArrowUpRight className="h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" aria-hidden="true" /></Link>
               <Link to="/shop?category=Sets" className="group inline-flex min-h-11 items-center gap-3 border-b border-white/70 py-2 text-xs font-medium uppercase tracking-widest text-white">{t('home.editorial.shopSets')}<ArrowRight className="h-4 w-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" /></Link>
             </div>
           </div>
@@ -122,10 +122,10 @@ export default function HomePage() {
           <div><p className="editorial-eyebrow">01 / {t('home.editorial.explore')}</p><h2 className="editorial-title mt-4">{t('home.editorial.collections')}</h2></div>
           <p className="max-w-xs text-sm leading-relaxed text-neutral-600">{t('home.editorial.collectionDescription')}</p>
         </div>
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-5">
           {collections.map(({ category, image, key, number }) => <Link key={key} to={`/shop?category=${category}`} aria-label={t(`shop.categories.${key}`)} className="group relative block overflow-hidden bg-[#e9e7e1]">
             <div className="aspect-[4/3] overflow-hidden md:aspect-[3/4]"><img src={image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transform-none" /></div>
-            <div className="flex items-center gap-4 border-t border-neutral-200 bg-[#f3f1eb] px-5 py-5"><span className="text-[10px] text-neutral-600">{number}</span><h3 className="font-display text-2xl text-neutral-950">{t(`shop.categories.${key}`)}</h3><ArrowUpRight className="ml-auto h-5 w-5 text-neutral-700" aria-hidden="true" /></div>
+            <div className="flex items-center gap-[min(1rem,3vw)] border-t border-neutral-200 bg-[#f3f1eb] px-[min(1.25rem,4vw)] py-5"><span className="text-[10px] text-neutral-600">{number}</span><h3 className="font-display text-[min(1.5rem,7.5vw)] text-neutral-950">{t(`shop.categories.${key}`)}</h3><ArrowUpRight className="ml-auto h-5 w-5 text-neutral-700" aria-hidden="true" /></div>
           </Link>)}
         </div>
       </section>
@@ -133,17 +133,17 @@ export default function HomePage() {
       <section className="border-y border-neutral-200 bg-white">
         <div className="mx-auto max-w-7xl px-6 py-16 md:px-10 md:py-24">
           <div className="mb-9 flex flex-wrap items-end justify-between gap-5"><div><p className="editorial-eyebrow">02 / {t('home.editorial.selected')}</p><h2 className="editorial-title mt-4">{t('home.newArrivals')}</h2></div><Link to="/shop" className="editorial-link">{t('home.exploreCollection')}<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link></div>
-          {isLoading ? <div aria-label={t('common.loading')} className="grid grid-cols-2 gap-4 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <div key={i} className="aspect-[3/4] animate-pulse bg-neutral-100" />)}</div>
+          {isLoading ? <div aria-label={t('common.loading')} className="featured-products grid gap-4 md:gap-6">{Array.from({ length: 4 }, (_, i) => <div key={i} className="aspect-[3/4] animate-pulse bg-neutral-100" />)}</div>
             : failed ? <div role="alert" className="border border-neutral-200 p-8 text-center"><p>{t('common.loadError')}</p><button className="mt-4 min-h-11 underline underline-offset-4" onClick={() => setAttempt(value => value + 1)}>{t('common.retry')}</button></div>
             : featured.length === 0 ? <p className="py-8 text-neutral-600">{t('home.editorial.noFeatured')}</p>
-            : <div className="grid grid-cols-2 gap-4 md:gap-6 lg:grid-cols-4">{featured.map(product => <ProductCard key={product.id} product={product} />)}</div>}
+            : <div className="featured-products grid gap-4 md:gap-6">{featured.map(product => <ProductCard key={product.id} product={product} />)}</div>}
         </div>
       </section>
 
       <section className="bg-[#eae5db]">
-        <div className="mx-auto grid max-w-[1440px] lg:grid-cols-2">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-1 lg:grid-cols-2">
           {/* The hero already loads this photo. Lazy loading it again makes WebKit request it twice. */}
-          <div className="relative min-h-80 overflow-hidden lg:min-h-[600px]"><img src={useOriginalCover ? '/img/blessp_story.jpeg' : '/img/blessp_story-cover.webp'} alt={t('home.brandStoryImageAlt')} decoding="async" onError={() => setUseOriginalCover(true)} width={2048} height={1574} className="h-full min-h-80 w-full object-cover" /><span aria-hidden="true" className="absolute bottom-7 left-7 font-display text-5xl italic text-white [text-shadow:0_2px_12px_rgba(0,0,0,.8)]">BLE$$ P</span></div>
+          <div className="relative min-h-80 overflow-hidden lg:min-h-[600px]"><img src={useOriginalCover ? '/img/blessp_story.jpeg' : '/img/blessp_story-cover.webp'} alt={t('home.brandStoryImageAlt')} decoding="async" onError={() => setUseOriginalCover(true)} width={2048} height={1574} className="h-full min-h-80 w-full object-cover" /><span aria-hidden="true" className="absolute bottom-7 left-7 font-display text-[min(3rem,16vw)] italic text-white [text-shadow:0_2px_12px_rgba(0,0,0,.8)]">BLE$$ P</span></div>
           <div className="flex flex-col justify-center px-6 py-16 sm:px-10 lg:px-16"><p className="editorial-eyebrow">03 / {t('home.editorial.identity')}</p><h2 className="editorial-title mt-5">{t('home.editorial.storyTitle')}</h2><p className="mt-7 max-w-lg text-base leading-relaxed text-neutral-700">{t('home.editorial.storyBody')}</p><Link to="/shop" className="editorial-link mt-9 self-start">{t('home.exploreCollection')}<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link></div>
         </div>
       </section>

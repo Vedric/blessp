@@ -1,5 +1,5 @@
 import { useDialogFocus } from '@/hooks/useDialogFocus';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -37,6 +37,8 @@ export function Header() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [visible, setVisible] = useState(true);
   const lastScrollY = useRef(0);
+  const accountButton = useRef<HTMLButtonElement>(null);
+  const accountMenuId = useId();
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Show/hide header on scroll direction
@@ -73,39 +75,39 @@ export function Header() {
   }, []);
 
   const handleLogout = () => {
-    logout();
+    void logout();
     setUserDropdownOpen(false);
-    navigate('/');
+    navigate('/signin', { replace: true });
   };
 
   return (
     <>
       <header onFocusCapture={() => setVisible(true)}
         className={cn(
-          'fixed top-0 left-0 right-0 z-40 bg-[#fcfbf8]/95 backdrop-blur-md border-b border-neutral-200 transition-transform duration-300 ease-out-expo',
+          'store-header fixed top-0 left-0 right-0 z-40 bg-[#fcfbf8]/95 backdrop-blur-md border-b border-neutral-200 transition-transform duration-300 ease-out-expo',
           visible ? 'translate-y-0' : '-translate-y-full',
         )}
       >
-        <div className="container-page flex h-16 items-center justify-between md:h-18">
+        <div className="store-navigation mx-auto flex h-16 max-w-7xl items-center justify-between md:h-18">
           {/* Left: hamburger (mobile) */}
-          <div className="flex items-center gap-4 md:w-1/3">
+          <div className="store-links flex items-center">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="text-neutral-700 transition-colors hover:text-neutral-900 md:hidden"
+              className="store-action text-neutral-700 transition-colors hover:text-neutral-900"
               aria-label={t('nav.openMenu')}
             >
               <Menu size={22} />
             </button>
-            <nav className="hidden items-center gap-8 md:flex">
+            <nav className="items-center gap-6">
               <Link
                 to="/shop"
-                className="text-xs font-medium uppercase tracking-widest text-neutral-600 transition-colors hover:text-neutral-900"
+                className="flex min-h-[44px] min-w-[44px] items-center text-xs font-medium uppercase tracking-widest text-neutral-600 transition-colors hover:text-neutral-900"
               >
                 {t('common.shop')}
               </Link>
               <Link
                 to="/contact"
-                className="text-xs font-medium uppercase tracking-widest text-neutral-600 transition-colors hover:text-neutral-900"
+                className="flex min-h-[44px] min-w-[44px] items-center text-xs font-medium uppercase tracking-widest text-neutral-600 transition-colors hover:text-neutral-900"
               >
                 {t('common.contact')}
               </Link>
@@ -115,36 +117,52 @@ export function Header() {
           {/* Center: brand */}
           <Link
             to="/"
-            className="font-display text-xl font-semibold tracking-[0.2em] text-neutral-900 md:text-2xl"
+            className="store-brand flex min-h-[44px] items-center whitespace-nowrap font-display font-semibold tracking-[0.2em] text-neutral-900"
           >
             BLE$$ P
           </Link>
 
           {/* Right: icons */}
-          <div className="flex items-center justify-end gap-4 md:w-1/3 md:gap-5">
+          <div className="store-tools relative flex shrink-0 items-center justify-end">
             {/* Language & Currency (desktop) */}
-            <div className="hidden items-center gap-4 md:flex">
+            <div className="store-preferences items-center">
               <LanguageSwitcher />
               <CurrencySelector />
             </div>
 
             <button
               onClick={() => setSearchOpen(true)}
-              className="text-neutral-600 transition-colors hover:text-neutral-900"
+              className="store-action text-neutral-600 transition-colors hover:text-neutral-900"
               aria-label={t('common.search')}
             >
               <Search size={20} />
             </button>
 
             {/* User icon */}
-            <div className="relative" ref={dropdownRef}>
-              <button
-                onClick={() =>
-                  isAuthenticated
-                    ? setUserDropdownOpen(!userDropdownOpen)
-                    : navigate('/signin')
+            <div
+              className="sm:relative"
+              ref={dropdownRef}
+              onBlur={event => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setUserDropdownOpen(false);
+              }}
+              onKeyDown={event => {
+                if (event.key === 'Escape' && userDropdownOpen) {
+                  event.preventDefault();
+                  setUserDropdownOpen(false);
+                  accountButton.current?.focus();
                 }
-                className="text-neutral-600 transition-colors hover:text-neutral-900"
+              }}
+            >
+              <button
+                onClick={event => {
+                  if (!isAuthenticated) return navigate('/signin');
+                  event.currentTarget.focus({ preventScroll: true });
+                  setUserDropdownOpen(!userDropdownOpen);
+                }}
+                className="store-action text-neutral-600 transition-colors hover:text-neutral-900"
+                ref={accountButton}
+                aria-expanded={isAuthenticated ? userDropdownOpen : undefined}
+                aria-controls={userDropdownOpen && isAuthenticated ? accountMenuId : undefined}
                 aria-label={t('common.account')}
               >
                 <User size={20} />
@@ -157,7 +175,8 @@ export function Header() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 8 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 top-full mt-3 w-52 border border-neutral-100 bg-white py-2 shadow-lg"
+                    id={accountMenuId}
+                    className="absolute right-0 top-full mt-2 max-h-[calc(100dvh-2.75rem-32px)] w-52 max-w-[calc(100vw-32px)] overflow-y-auto overscroll-contain border border-neutral-100 bg-white py-2 shadow-lg [overflow-wrap:anywhere]"
                   >
                     <div className="border-b border-neutral-100 px-4 pb-2 mb-1">
                       <p className="text-xs text-neutral-500 truncate">
@@ -196,7 +215,7 @@ export function Header() {
                     <div className="mt-1 border-t border-neutral-100 pt-1">
                       <button
                         onClick={handleLogout}
-                        className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900"
+                        className="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-sm text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900"
                       >
                         <LogOut size={16} />
                         {t('common.signOut')}
@@ -210,12 +229,12 @@ export function Header() {
             {/* Wishlist */}
             <Link
               to={isAuthenticated ? '/wishlist' : '/signin'}
-              className="relative text-neutral-600 transition-colors hover:text-neutral-900"
+              className="store-action relative text-neutral-600 transition-colors hover:text-neutral-900"
               aria-label={t('common.wishlist')}
             >
               <Heart size={20} />
               {wishlistCount > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-900 text-[10px] font-medium text-white">
+                <span className="absolute right-0.5 top-0.5 flex h-[16px] min-w-[16px] px-[2px] items-center justify-center rounded-full bg-neutral-900 text-[10px] font-medium text-white">
                   {wishlistCount > 9 ? '9+' : wishlistCount}
                 </span>
               )}
@@ -224,12 +243,12 @@ export function Header() {
             {/* Cart */}
             <button
               onClick={openCart}
-              className="relative text-neutral-600 transition-colors hover:text-neutral-900"
+              className="store-action relative text-neutral-600 transition-colors hover:text-neutral-900"
               aria-label={t('common.cart')}
             >
               <ShoppingBag size={20} />
               {itemCount > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-900 text-[10px] font-medium text-white">
+                <span className="absolute right-0.5 top-0.5 flex h-[16px] min-w-[16px] px-[2px] items-center justify-center rounded-full bg-neutral-900 text-[10px] font-medium text-white">
                   {itemCount > 9 ? '9+' : itemCount}
                 </span>
               )}
@@ -256,16 +275,16 @@ export function Header() {
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ duration: 0.35, ease: [0.19, 1, 0.22, 1] }}
-              className="fixed left-0 top-0 z-50 flex h-full w-72 max-w-full flex-col overflow-y-auto overscroll-contain bg-white px-8 py-6"
+              className="fixed left-0 top-0 z-50 flex h-full w-72 max-w-full flex-col overflow-y-auto overscroll-contain bg-white px-[min(2rem,7vw)] py-6 [overflow-wrap:anywhere]"
             >
-              <div className="mb-10 flex shrink-0 items-center justify-between">
+              <div className="mb-4 flex shrink-0 items-center justify-between">
                 <span className="font-display text-lg font-semibold tracking-[0.15em]">
                   BLE$$ P
                 </span>
                 <button
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label={t('nav.closeMenu')}
-                  className="text-neutral-500 hover:text-neutral-900"
+                  className="store-action text-neutral-500 hover:text-neutral-900"
                 >
                   <X size={22} />
                 </button>
@@ -284,7 +303,7 @@ export function Header() {
                 {t('nav.searchProducts')}
               </button>
 
-              <div className="flex shrink-0 flex-col gap-6">
+              <div className="flex shrink-0 flex-col gap-1">
                 <MobileLink
                   to="/shop"
                   label={t('common.shop')}
@@ -338,7 +357,7 @@ export function Header() {
                         handleLogout();
                         setMobileMenuOpen(false);
                       }}
-                      className="text-left text-sm font-medium uppercase tracking-widest text-neutral-500 transition-colors hover:text-neutral-900"
+                      className="min-h-[44px] text-left text-sm font-medium uppercase tracking-widest text-neutral-500 transition-colors hover:text-neutral-900"
                     >
                       {t('common.signOut')}
                     </motion.button>
@@ -392,7 +411,7 @@ function DropdownLink({
     <Link
       to={to}
       onClick={onClick}
-      className="flex items-center gap-3 px-4 py-2 text-sm text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900"
+      className="flex min-h-[44px] items-center gap-3 px-4 py-2 text-sm text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900"
     >
       {icon}
       {label}
@@ -422,7 +441,7 @@ function MobileLink({
       <Link
         to={to}
         onClick={onClick}
-        className="flex items-center justify-between text-sm font-medium uppercase tracking-widest text-neutral-600 transition-colors hover:text-neutral-900"
+        className="flex min-h-[44px] items-center justify-between text-sm font-medium uppercase tracking-widest text-neutral-600 transition-colors hover:text-neutral-900"
       >
         {label}
         {badge !== undefined && (

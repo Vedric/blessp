@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ChevronDown, PackageOpen, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
@@ -37,6 +37,16 @@ export default function ShopPage() {
   const [totalItems, setTotalItems] = useState(0);
   const [loadError, setLoadError] = useState('');
   const [sortOpen, setSortOpen] = useState(false);
+  const sortButton = useRef<HTMLButtonElement>(null);
+  const sortPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sortOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!sortPanel.current?.contains(event.target as Node)) setSortOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [sortOpen]);
   const [filtersData, setFiltersData] = useState<FiltersData | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -167,7 +177,7 @@ export default function ShopPage() {
   const currentSortLabel = currentSortOption ? t(currentSortOption.labelKey) : t('shop.sort.newest');
 
   return (
-    <div className="min-h-screen">
+    <div className="shop-page min-h-screen [overflow-wrap:anywhere]">
       {/* Hero banner */}
       <div className="relative overflow-hidden bg-[#f3f1eb]">
         <div className="mx-auto max-w-7xl px-4 pt-12 pb-10 sm:px-6 lg:px-8">
@@ -218,8 +228,8 @@ export default function ShopPage() {
 
       {/* Sticky bar: categories + sort + mobile filter trigger */}
       <div className="sticky top-0 z-20 border-b border-neutral-100 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-[min(1rem,4vw)] py-2 sm:px-6 lg:px-8">
+          <div className="flex shrink-0 items-center gap-4">
             {/* Mobile filter trigger */}
             <FilterPanel
               mode="mobile"
@@ -228,14 +238,15 @@ export default function ShopPage() {
               onFiltersChange={handleFiltersChange}
             />
 
-            {/* Category pills (hidden on small mobile, always on md+) */}
-            <div className="hidden gap-2 sm:flex">
+            {/* Use the lower row if the toolbar cannot fit all categories. */}
+            <div className="toolbar-categories gap-2">
               {categories.map((cat) => (
                 <button
                   key={cat}
+                  aria-pressed={currentCategory === cat}
                   onClick={() => updateParam('category', cat)}
                   className={cn(
-                    'relative px-4 py-2 text-xs font-medium tracking-widest uppercase transition-all duration-300',
+                    'relative min-h-[44px] px-4 py-2 text-xs font-medium tracking-widest uppercase transition-all duration-300',
                     currentCategory === cat
                       ? 'bg-neutral-900 text-white'
                       : 'bg-neutral-50 text-neutral-600 hover:bg-neutral-100',
@@ -256,48 +267,60 @@ export default function ShopPage() {
 
           <div className="flex items-center gap-4">
             {/* Product count */}
-            <span className="hidden text-xs text-neutral-500 md:block">
+            <span className="toolbar-count text-xs text-neutral-500">
               {t('shop.productCount', { count: totalItems })}
             </span>
 
             {/* Sort dropdown */}
-            <div className="relative">
+            <div
+              ref={sortPanel}
+              className="relative"
+              onKeyDown={event => {
+                if (event.key === 'Escape' && sortOpen) {
+                  setSortOpen(false);
+                  sortButton.current?.focus();
+                }
+              }}
+              onBlur={event => {
+                if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setSortOpen(false);
+              }}
+            >
               <button
+                ref={sortButton}
+                aria-expanded={sortOpen}
                 onClick={() => setSortOpen(!sortOpen)}
-                className="flex items-center gap-1 text-xs font-medium tracking-wider text-neutral-600 uppercase"
+                className="flex min-h-[44px] items-center gap-1 text-xs font-medium tracking-wider text-neutral-600 uppercase"
               >
                 {currentSortLabel}
                 <ChevronDown className="h-3.5 w-3.5" />
               </button>
-              <AnimatePresence>
-                {sortOpen && (
-                  <motion.div
-                    className="absolute right-0 top-full z-30 mt-2 w-48 border border-neutral-100 bg-white py-1 shadow-lg"
-                    initial={{ opacity: 0, y: -8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.15 }}
-                  >
-                    {sortOptions.map((opt) => (
-                      <button
-                        key={opt.value}
-                        onClick={() => {
-                          updateParam('sort', opt.value);
-                          setSortOpen(false);
-                        }}
-                        className={cn(
-                          'block w-full px-4 py-2 text-left text-sm transition-colors',
-                          currentSort === opt.value
-                            ? 'bg-neutral-50 font-medium text-neutral-900'
-                            : 'text-neutral-600 hover:bg-neutral-50',
-                        )}
-                      >
-                        {t(opt.labelKey)}
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {sortOpen && (
+                <motion.div
+                  className="absolute right-0 top-full z-30 mt-2 max-h-[45dvh] w-48 max-w-[88vw] overflow-y-auto border border-neutral-100 bg-white py-1 shadow-lg"
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.15 }}
+                >
+                  {sortOptions.map((opt) => (
+                    <button
+                      key={opt.value}
+                      onClick={() => {
+                        sortButton.current?.focus({ preventScroll: true });
+                        updateParam('sort', opt.value);
+                        setSortOpen(false);
+                      }}
+                      className={cn(
+                        'block min-h-[44px] w-full px-4 py-2 text-left text-sm transition-colors',
+                        currentSort === opt.value
+                          ? 'bg-neutral-50 font-medium text-neutral-900'
+                          : 'text-neutral-600 hover:bg-neutral-50',
+                      )}
+                    >
+                      {t(opt.labelKey)}
+                    </button>
+                  ))}
+                </motion.div>
+              )}
             </div>
           </div>
         </div>
@@ -339,13 +362,14 @@ export default function ShopPage() {
           {/* Product grid */}
           <div className="min-w-0 flex-1">
             {/* Mobile category pills */}
-            <div className="mb-6 flex gap-2 overflow-x-auto sm:hidden">
+            <div className="collection-categories mb-6 flex-wrap gap-2">
               {categories.map((cat) => (
                 <button
                   key={cat}
+                  aria-pressed={currentCategory === cat}
                   onClick={() => updateParam('category', cat)}
                   className={cn(
-                    'whitespace-nowrap px-4 py-2 text-xs font-medium tracking-widest uppercase transition-all',
+                    'min-h-[44px] px-4 py-2 text-xs font-medium tracking-widest uppercase transition-all',
                     currentCategory === cat
                       ? 'bg-neutral-900 text-white'
                       : 'bg-neutral-50 text-neutral-600',
@@ -360,7 +384,7 @@ export default function ShopPage() {
             {loadError && <div role="alert" className="mb-6 border border-red-200 p-4">{t(loadError)} <button className="underline" onClick={() => setAttempt(value => value + 1)}>{t('common.retry', { defaultValue: 'Retry' })}</button></div>}
             <section aria-label={t('shop.collection')} aria-busy={isLoading}>
             {isLoading && products.length === 0 ? (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
+              <div className="shop-products grid gap-4 md:gap-6">
                 {Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="animate-pulse">
                     <div className="aspect-[3/4] bg-neutral-100" />
@@ -395,7 +419,7 @@ export default function ShopPage() {
                 </button>
               </motion.div>
             ) : (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
+              <div className="shop-products grid gap-4 md:gap-6">
                 {products.map(product => <ProductCard key={product.id} product={product} headingLevel={2} />)}
               </div>
             )}

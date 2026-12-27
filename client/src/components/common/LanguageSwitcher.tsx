@@ -42,7 +42,7 @@ export function LanguageSwitcher({ placement = 'below' }: { placement?: 'above' 
         aria-expanded={isOpen}
         aria-controls={isOpen ? optionsId : undefined}
         onClick={() => setIsOpen(!isOpen)}
-        className="flex h-5 items-center text-[13px] font-medium tracking-wider text-neutral-600 transition-colors hover:text-neutral-900"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center text-[13px] font-medium tracking-wider text-neutral-600 transition-colors hover:text-neutral-900"
         aria-label={t('language.select')}
       >
         {current.label}
@@ -52,7 +52,7 @@ export function LanguageSwitcher({ placement = 'below' }: { placement?: 'above' 
         {isOpen && (
           <motion.div
             id={optionsId}
-            className={`absolute right-0 z-50 ${placement === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'} overflow-hidden border border-neutral-100 bg-white shadow-lg`}
+            className={`absolute z-50 ${placement === 'above' ? 'left-0 bottom-full mb-2' : 'right-0 top-full mt-2'} overflow-hidden border border-neutral-100 bg-white shadow-lg`}
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
@@ -64,7 +64,7 @@ export function LanguageSwitcher({ placement = 'below' }: { placement?: 'above' 
                 triggerRef.current?.focus();
                 setIsOpen(false);
               }}
-              className="flex w-full items-center px-4 py-2.5 text-xs font-medium tracking-wider text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900"
+              className="flex min-h-[44px] w-full items-center px-4 py-2.5 text-xs font-medium tracking-wider text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-neutral-900"
             >
               {other.label}
             </button>
