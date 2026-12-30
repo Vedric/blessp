@@ -113,3 +113,84 @@ test('un lot sans coût explicite gère les deux bornes du coût total', () => {
     assert.equal(rows[0].marginBasisPoints, (1 - total) * 10000);
   }
 });
+
+test('les frais calculent le net sur le prix de vente, même en cas de perte', () => {
+  const piece = { name: hoodie, price: '79', cost: '32,95', paymentFee: '2,59', packagingFee: '1.46', shippingFee: '7' };
+  const [m] = inventoryMargins([piece]);
+  assert.equal(m.marginCents, 4605);
+  assert.equal(m.paymentCents, 259);
+  assert.equal(m.feesCents, 1105);
+  assert.equal(m.netCents, 3500);
+  assert.equal(m.netBasisPoints, 4430);
+  for (const [price, shippingFee, expected] of [['1', '1', 0], ['0,32', '0.33', -313], ['10', '30', -20000]]) {
+    const [result] = inventoryMargins([{ ...piece, price, cost: '0', shippingFee, paymentFee: '0', packagingFee: '0' }]);
+    assert.equal(result.netBasisPoints, expected);
+  }
+});
+
+test('la commission variable est arrondie au centime avant la déduction du forfait', () => {
+  const piece = { name: hoodie, price: '0,50', cost: '0', paymentFee: '0,01', packagingFee: '0', shippingFee: '0' };
+  for (const [paymentRate, paymentCents] of [['1', 2], ['0.99', 1], ['0,00', 1], ['100', 51], ['  ', 1]]) {
+    const [r] = inventoryMargins([{ ...piece, paymentRate }]);
+    assert.equal(r.paymentCents, paymentCents);
+    assert.equal(r.netCents, 50 - paymentCents);
+  }
+  const [r] = inventoryMargins([{ ...piece, paymentRate: '2,90', price: '79', paymentFee: '0.30' }]);
+  assert.equal(r.paymentCents, 259);
+  assert.equal(r.netCents, 7641);
+});
+
+test('les trois montants sont requis, le taux est facultatif, un frais incomplet laisse la marge brute intacte', () => {
+  const piece = { name: hoodie, price: '79', cost: '12', paymentFee: '0', packagingFee: '0', shippingFee: '0' };
+  assert.equal(inventoryMargins([piece])[0].netCents, 6700);
+  for (const key of ['paymentFee', 'packagingFee', 'shippingFee', 'paymentRate']) {
+    const invalid = key === 'paymentRate' ? ['100,01', '101'] : ['', undefined, ' ', '21474836.48'];
+    for (const value of [...invalid, null, false, 1, '-1', '3,', '1e2', '1.222', '2 %']) {
+      const [m] = inventoryMargins([{ ...piece, [key]: value }]);
+      assert.equal(m.marginCents, 6700);
+      assert.equal(m.feesCents, null, key + ' ' + value);
+      assert.equal(m.netCents, null);
+      assert.equal(m.netBasisPoints, null);
+    }
+  }
+  for (const missing of [{ price: '0' }, { price: '' }, { cost: '' }]) {
+    const [r] = inventoryMargins([{ ...piece, ...missing }]);
+    assert.equal(r.netCents, null);
+    assert.equal(r.netBasisPoints, null);
+  }
+});
+
+test('chaque ensemble supporte les frais de sa vente une seule fois', () => {
+  const groups = catalogue().map(row => ({ ...row, paymentFee: '15', packagingFee: '9', shippingFee: '10' }));
+  const sets = groups.filter(g => g.name.endsWith(' Set'));
+  for (const g of sets) {
+    Object.assign(g, { paymentFee: '0.25', paymentRate: '2,5', packagingFee: '1', shippingFee: '4,77' });
+    if (g.name === black) g.pantsCost = '19.05';
+  }
+  const copy = structuredClone(groups);
+  const check = () => inventoryMargins(groups).filter(r => r.source !== 'unit');
+  for (const m of check()) {
+    assert.equal(m.costCents, 5200);
+    assert.equal(m.paymentCents, 323);
+    assert.equal(m.feesCents, 900);
+    assert.equal(m.netCents, 5800);
+    assert.equal(m.netBasisPoints, 4874);
+  }
+  assert.deepEqual(groups, copy);
+  sets[0].cost = '60';
+  assert.equal(check()[0].netCents, 5000);
+  sets[0].cost = '';
+  delete sets[0].shippingFee;
+  assert.equal(check()[0].netCents, null);
+  assert.equal(check()[0].marginCents, 6700);
+});
+
+test('les bornes du net restent exactes pour deux pièces et les trois frais', () => {
+  const max = '21474836,47';
+  const [r] = inventoryMargins([
+    { name: black, price: '0.01', pantsCost: max, paymentFee: max, packagingFee: max, shippingFee: max, paymentRate: '100' },
+    { name: hoodie, cost: max },
+  ]);
+  assert.equal(r.netCents, -5 * 2147483647);
+  assert.equal(r.netBasisPoints, -5 * 2147483647 * 10000);
+});

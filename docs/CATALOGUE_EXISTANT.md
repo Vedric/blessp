@@ -82,9 +82,17 @@ Saisir le coût d’achat unitaire en CAD sur chaque fiche. Le prix et le coût 
 
 Pour un ensemble, laisser le coût du lot vide pour additionner le chandail et le pantalon de la même couleur. Saisir le coût du pantalon noir sur la fiche de l’ensemble noir. Si le fournisseur facture le lot à un autre prix, saisir le coût total du lot. Effacer ce montant pour revenir à la somme des pièces. Cette règle vaut pour les stocks partagés et séparés.
 
-La [fonction de calcul](../scripts/inventory-margins.cjs) soustrait le coût du prix de vente avant taxes. Elle divise cette marge brute par le prix de vente pour obtenir le pourcentage. Un ensemble vendu 119 CAD avec un coût de 52 CAD dégage 67 CAD, soit 56,30 %. Les frais annexes et les remises ne sont pas déduits. Si le prix ou le coût manque, la marge reste en attente.
+La [fonction de calcul](../scripts/inventory-margins.cjs) soustrait le coût du prix de vente avant taxes. Elle divise cette marge brute par le prix de vente pour obtenir le pourcentage. Un ensemble vendu 119 CAD avec un coût de 52 CAD dégage 67 CAD, soit 56,30 %. Si le prix ou le coût manque, la marge reste en attente.
 
-Les sauvegardes et la copie JSON contiennent les coûts. Garder cette copie privée. L’export CSV exclut les champs de coût et les marges. Éviter aussi d’inscrire des coûts dans les notes, qui figurent dans le CSV.
+La **marge nette estimée par vente** déduit trois frais de la marge brute. Renseigner les trois montants en CAD, y compris les zéros. Un montant manquant ou invalide laisse le net en attente.
+
+* **Paiement**. Saisir la commission réelle dans le champ fixe et laisser le taux vide. Pour une estimation, saisir le forfait et le taux en pourcentage. Le taux facultatif s’applique au prix du produit avant taxes. La commission variable est arrondie au centime. Si la commission porte sur un total incluant taxes et port, utiliser le montant réel.
+* **Emballage**. Indiquer le coût des fournitures pour cette vente.
+* **Livraison**. Indiquer la part restant à payer après la contribution du client. Si la livraison est offerte, saisir le coût entier du transport.
+
+Un ensemble supporte les frais de sa propre fiche une seule fois. Répartir les frais communs d’un colis entre les articles vendus séparément. Avec 9 CAD de frais sur l’ensemble de l’exemple, il reste 58 CAD, soit 48,74 % des 119 CAD. Les remises, retours, frais généraux et impôts restent hors de cette estimation.
+
+Les sauvegardes et la copie JSON contiennent les coûts et les frais. Garder cette copie privée. L’export CSV exclut les champs de coût, les frais et les marges. Éviter aussi d’inscrire ces montants dans les notes, qui figurent dans le CSV.
 
 ## Préparer et contrôler les données commerciales
 
