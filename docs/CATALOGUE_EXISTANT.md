@@ -76,6 +76,16 @@ La section « Compléter le look » présente désormais le prix de chaque artic
 
 Les photos ne suffisent pas à confirmer les prix, les quantités ni la composition des ensembles.
 
+## Calculer les marges dans l’inventaire privé
+
+Saisir le coût d’achat unitaire en CAD sur chaque fiche. Le prix et le coût valent pour toutes ses tailles. Le point et la virgule sont acceptés, avec deux décimales au maximum. Laisser la case vide si le coût reste à vérifier. Un zéro indique un coût nul confirmé.
+
+Pour un ensemble, laisser le coût du lot vide pour additionner le chandail et le pantalon de la même couleur. Saisir le coût du pantalon noir sur la fiche de l’ensemble noir. Si le fournisseur facture le lot à un autre prix, saisir le coût total du lot. Effacer ce montant pour revenir à la somme des pièces. Cette règle vaut pour les stocks partagés et séparés.
+
+La [fonction de calcul](../scripts/inventory-margins.cjs) soustrait le coût du prix de vente avant taxes. Elle divise cette marge brute par le prix de vente pour obtenir le pourcentage. Un ensemble vendu 119 CAD avec un coût de 52 CAD dégage 67 CAD, soit 56,30 %. Les frais annexes et les remises ne sont pas déduits. Si le prix ou le coût manque, la marge reste en attente.
+
+Les sauvegardes et la copie JSON contiennent les coûts. Garder cette copie privée. L’export CSV exclut les champs de coût et les marges. Éviter aussi d’inscrire des coûts dans les notes, qui figurent dans le CSV.
+
 ## Préparer et contrôler les données commerciales
 
 Le modèle versionné [catalogue.example.csv](../config/catalogue.example.csv) reprend les huit noms de référence et 32 variantes d’exemple. Les décisions, prix et quantités sont volontairement vides. Il ne contient aucune valeur commerciale approuvée. Le tableau local du 20 septembre utilise le même format et reste compatible.
