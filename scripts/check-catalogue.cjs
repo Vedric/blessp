@@ -39,20 +39,24 @@ function parseCsv(input) {
   return records;
 }
 
-function priceCents(value) {
-  if (!/^\d{1,8}(?:[.,]\d{1,2})?$/.test(value)) return null;
+function amountCents(value) {
+  if (typeof value !== 'string' || !/^\d{1,8}(?:[.,]\d{1,2})?$/.test(value)) return null;
   const [whole, fraction = ''] = value.replace(',', '.').split('.');
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-  return cents > 0 && cents <= 2147483647 ? cents : null;
+  return cents <= 2147483647 ? cents : null;
+}
+
+function priceCents(value) {
+  return amountCents(value) || null;
 }
 
 const normalize = value => value.normalize('NFKC').trim().toLocaleLowerCase('fr-CA');
 
-const setPieces = {
-  'Black Hoodie & Pants Set': ['Classic Black Hoodie', 'Black Pants'],
-  'Blue Hoodie & Pants Set': ['Ocean Blue Hoodie', 'Essential Blue Pants'],
-  'Pink Hoodie & Pants Set': ['Rose Pink Hoodie', 'Rose Pink Pants'],
-};
+const setPieces = Object.freeze({
+  'Black Hoodie & Pants Set': Object.freeze(['Classic Black Hoodie', 'Black Pants']),
+  'Blue Hoodie & Pants Set': Object.freeze(['Ocean Blue Hoodie', 'Essential Blue Pants']),
+  'Pink Hoodie & Pants Set': Object.freeze(['Rose Pink Hoodie', 'Rose Pink Pants']),
+});
 
 function validateCatalogue(input) {
   const errors = [];
@@ -129,7 +133,7 @@ function validateCatalogue(input) {
     else physical.set(partKey(name, row), row);
   });
   for (const { record, row } of shared) {
-    row.components = setPieces[row.referenceName] || [];
+    row.components = [...(setPieces[row.referenceName] || [])];
     if (!row.components.length) reject(record, HEADERS[0], 'Composition inconnue.');
     const parts = row.components.map(name => {
       const key = partKey(name, row);
@@ -184,4 +188,4 @@ function main(args) {
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
-module.exports = { HEADERS, parseCsv, priceCents, validateCatalogue };
+module.exports = { HEADERS, parseCsv, amountCents, priceCents, setPieces, validateCatalogue };
