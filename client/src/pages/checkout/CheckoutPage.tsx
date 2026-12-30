@@ -124,7 +124,6 @@ interface PaymentStepProps {
 }
 
 function PaymentStepInner({
-  shipping,
   billing,
   isProcessing,
   orderVerified,
@@ -133,7 +132,7 @@ function PaymentStepInner({
   onError,
   onProcessingChange,
   goBack,
-}: Omit<PaymentStepProps, 'clientSecret' | 'orderNumber'>) {
+}: Omit<PaymentStepProps, 'clientSecret' | 'orderNumber' | 'shipping'>) {
   const { t } = useTranslation();
   const stripe = useStripe();
   const elements = useElements();
@@ -185,27 +184,6 @@ function PaymentStepInner({
 
   return (
     <>
-      <div className="mt-8 border border-neutral-100 p-6">
-        <p className="text-xs font-medium tracking-widest text-neutral-500 uppercase">
-          {t('checkout.shippingTo')}
-        </p>
-        <p className="mt-2 text-sm text-neutral-700 [overflow-wrap:anywhere]">
-          {shipping.firstName} {shipping.lastName}
-          <br />
-          {shipping.addressLine1}
-          {shipping.addressLine2 ? `, ${shipping.addressLine2}` : ''}
-          <br />
-          {shipping.city}, {shipping.province} {shipping.postalCode}
-        </p>
-        <button
-          onClick={goBack}
-          disabled={isProcessing}
-          className="mt-3 text-xs font-medium text-brand-700 underline underline-offset-2"
-        >
-          {t('common.edit')}
-        </button>
-      </div>
-
       <div className="mt-8">
         <p className="text-xs font-medium tracking-widest text-neutral-500 uppercase">
           {t('checkout.steps.payment')}
@@ -254,18 +232,45 @@ function PaymentStep({
   clientSecret,
   ...props
 }: PaymentStepProps) {
-  if (!clientSecret) return null;
+  const { t } = useTranslation();
+  const { shipping, goBack, isProcessing } = props;
 
   return (
-    <Elements
-      stripe={stripePromise}
-      options={{
-        clientSecret,
-        appearance: stripeAppearance,
-      }}
-    >
-      <PaymentStepInner {...props} />
-    </Elements>
+    <>
+      <div className="mt-8 border border-neutral-100 p-6">
+        <p className="text-xs font-medium tracking-widest text-neutral-500 uppercase">
+          {t('checkout.shippingTo')}
+        </p>
+        <p className="mt-2 text-sm text-neutral-700 [overflow-wrap:anywhere]">
+          {shipping.firstName} {shipping.lastName}
+          <br />
+          {shipping.addressLine1}
+          {shipping.addressLine2 ? `, ${shipping.addressLine2}` : ''}
+          <br />
+          {shipping.city}, {shipping.province} {shipping.postalCode}
+        </p>
+        <button
+          onClick={goBack}
+          disabled={isProcessing}
+          className="mt-3 text-xs font-medium text-brand-700 underline underline-offset-2"
+        >
+          {t('common.edit')}
+        </button>
+      </div>
+      {clientSecret ? (
+        <Elements
+          stripe={stripePromise}
+          options={{ clientSecret, appearance: stripeAppearance }}
+        >
+          <PaymentStepInner {...props} />
+        </Elements>
+      ) : (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <button className="min-h-12 underline" disabled={isProcessing} onClick={goBack}>{t('common.back')}</button>
+          <button className="min-h-12 border px-4 opacity-50" disabled>{t('checkout.placeOrder')}</button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -279,11 +284,17 @@ export default function CheckoutPage() {
     try {
       const raw = sessionStorage.getItem('blessp_checkout_pending');
       const data = raw ? JSON.parse(raw) : null;
-      return data && (data.clientSecret || data.provider === 'paypal') && Array.isArray(data.items)
+      // Remove the previous checkout format's secret even from expired snapshots.
+      if (data && Object.hasOwn(data, 'clientSecret')) {
+        delete data.clientSecret;
+        data.provider ??= 'stripe';
+        sessionStorage.setItem('blessp_checkout_pending', JSON.stringify(data));
+      }
+      return data && ['stripe', 'paypal'].includes(data.provider) && Array.isArray(data.items)
         && data.orderId && data.orderNumber && data.shipping && Date.now() - data.savedAt < 30 * 60000 ? data : null;
     } catch { return null; }
   });
-  const [currentStep, setCurrentStep] = useState(restored?.clientSecret || restored?.provider === 'paypal' ? 1 : 0);
+  const [currentStep, setCurrentStep] = useState(restored ? 1 : 0);
   const [paymentProvider, setPaymentProvider] = useState<'stripe' | 'paypal'>(restored?.provider === 'paypal' || (!restored && !isStripeConfigured) ? 'paypal' : 'stripe');
   const [paypalAvailable, setPaypalAvailable] = useState(false);
   const [paypalApprovalUrl, setPaypalApprovalUrl] = useState('');
@@ -294,7 +305,7 @@ export default function CheckoutPage() {
   const [guestEmail, setGuestEmail] = useState(restored?.guestEmail ?? '');
   const [orderNumber, setOrderNumber] = useState(restored?.orderNumber ?? '');
   const [orderId, setOrderId] = useState(restored?.orderId ?? '');
-  const [clientSecret, setClientSecret] = useState(restored?.clientSecret ?? '');
+  const [clientSecret, setClientSecret] = useState('');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [checkingOrder, setCheckingOrder] = useState(Boolean(restored));
   const [restoreFailed, setRestoreFailed] = useState(false);
@@ -351,6 +362,7 @@ export default function CheckoutPage() {
     if (data.id !== orderId) throw new Error('Checkout reference mismatch');
     const paid = orderSummary(data, reserved);
     setAwaitingConfirmation(false);
+    setClientSecret('');
     setSummary(paid);
     setCurrentStep(2);
     if (!isAuthenticated) removePaidGuestItems(paid.items);
@@ -363,9 +375,10 @@ export default function CheckoutPage() {
   // based on the API payment state, never solely on URL parameters.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const secret = restored?.clientSecret;
-    if (params.has('payment_intent_client_secret')) window.history.replaceState({}, '', '/checkout');
-    if (!restored || authLoading || (!secret && restored.provider !== 'paypal')) return;
+    if (params.has('payment_intent_client_secret') || params.has('setup_intent_client_secret')) {
+      window.history.replaceState(window.history.state, '', '/checkout');
+    }
+    if (!restored || authLoading) return;
     if ((restored.userId ?? null) !== (user?.id ?? null)) {
       sessionStorage.removeItem('blessp_checkout_pending'); sessionStorage.removeItem('blessp_checkout_attempt');
       navigate('/shop', { replace: true }); return;
@@ -383,12 +396,17 @@ export default function CheckoutPage() {
         } catch { captureFailed = true; }
       }
       if (cancelled) return;
-      window.history.replaceState({}, '', '/checkout');
+      window.history.replaceState(window.history.state, '', '/checkout');
       const data = isAuthenticated
         ? await api.get<Order>('/orders/' + restored.orderId)
         : await api.post<Order>('/orders/guest/lookup', { orderNumber: restored.orderNumber, email: restored.guestEmail });
       if (cancelled) return;
-      if (data.id !== restored.orderId) throw new Error('Checkout reference mismatch');
+      if (data.id !== restored.orderId || data.orderNumber !== restored.orderNumber
+        || data.paymentProvider !== restored.provider) throw new Error('Checkout reference mismatch');
+      // Keep the address shown at checkout and sent to Stripe in sync with the reservation.
+      if (data.shippingAddress) setShipping({ ...emptyShipping, ...data.shippingAddress });
+      setBilling({ ...emptyShipping, ...data.billingAddress });
+      setBillingSameAsShipping(!data.billingAddress);
       if (['paid', 'partially_refunded', 'refunded'].includes(data.paymentStatus)) {
         await confirmOrder(data, restored.items);
         return;
@@ -404,13 +422,22 @@ export default function CheckoutPage() {
         else if (action === 'return') setError(t('checkout.paymentPending'));
         return;
       }
+      // Fetch the same intent again only after ownership and order checks.
       const stripe = await stripePromise;
-      if (!stripe || cancelled) return;
-      const { paymentIntent, error } = await stripe.retrievePaymentIntent(secret);
+      if (cancelled) return;
+      if (!stripe) throw new Error('Stripe unavailable');
+      const payment = await api.post<{ clientSecret: string }>(
+        isAuthenticated ? '/payments/create-intent' : '/payments/guest-create-intent',
+        { orderId: data.id, ...(!isAuthenticated ? { email: restored.guestEmail } : {}) },
+      );
+      if (cancelled) return;
+      const { paymentIntent, error } = await stripe.retrievePaymentIntent(payment.clientSecret);
       if (cancelled) return;
       if (error || !paymentIntent) throw new Error('Payment could not be verified');
       if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing') {
         await handlePaymentSuccess(restored.items, () => cancelled);
+      } else {
+        setClientSecret(payment.clientSecret);
       }
     })().catch(() => { if (!cancelled) setRestoreFailed(true); })
       .finally(() => { if (!cancelled) setCheckingOrder(false); });
@@ -516,7 +543,6 @@ export default function CheckoutPage() {
           userId: user?.id ?? null,
           orderNumber: order.orderNumber,
           orderId: order.id,
-          clientSecret: clientSecretValue,
           provider: paymentProvider,
           shipping,
           billing: billingSameAsShipping ? undefined : billing,

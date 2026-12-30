@@ -12,6 +12,10 @@ describe('CSP and HTTPS enforcement', () => {
     const app = express(); app.use(helmet(), securityHeaders);
     app.get('/', (_request, response) => response.send('local browser fixture'));
     const response = await request(app).get('/').expect(200);
+    const checkout = await request(app).get('/checkout?redirect_status=succeeded');
+    expect(checkout.headers['cache-control']).toContain('no-store');
+    expect(checkout.headers['referrer-policy']).toBe('no-referrer');
+    expect(checkout.headers['permissions-policy']).toContain('payment=(self "https://js.stripe.com")');
     const csp = response.headers['content-security-policy'];
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("frame-ancestors 'none'");

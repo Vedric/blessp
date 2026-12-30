@@ -25,6 +25,19 @@ import { PaypalService } from './paypal.service';
 // Order.totalCents exactly, without exchange-rate ambiguity.
 const STORE_CURRENCY = 'cad';
 
+function liveStripe() {
+  return /^(sk|rk)_live_/.test(Env.STRIPE_SECRET_KEY ?? '');
+}
+
+function assertBinding(order: Pick<Order, 'transactionKey' | 'totalCents' | 'id'>, intent: Stripe.PaymentIntent) {
+  if (!intent.id?.startsWith('pi_') || (order.transactionKey && order.transactionKey !== intent.id)
+    || intent.metadata?.orderId !== order.id || intent.amount !== order.totalCents || intent.currency !== STORE_CURRENCY
+    || intent.livemode !== liveStripe() || (intent.status === 'succeeded' && intent.amount_received !== order.totalCents)) {
+    paymentAmountMismatchTotal.inc();
+    throw new ValidationError('Payment details do not match this order.');
+  }
+}
+
 export class PaymentsService {
   readonly paypal = new PaypalService((tx, order, refund) => this.recordPayment(tx, order, refund));
   private readonly stripe: Stripe | null;
@@ -233,7 +246,6 @@ export class PaymentsService {
       let intent: Stripe.PaymentIntent;
       if (order.transactionKey) {
         intent = await stripe.paymentIntents.retrieve(order.transactionKey);
-        if (intent.status === 'canceled') throw new ValidationError('Payment was cancelled. Start a new checkout.');
       } else {
         intent = await stripe.paymentIntents.create({
           amount: order.totalCents, currency: STORE_CURRENCY,
@@ -241,9 +253,17 @@ export class PaymentsService {
           ...(order.guestEmail ? { receipt_email: order.guestEmail } : {}),
           metadata: { orderId: order.id },
         }, { idempotencyKey: `order-payment-${order.id}` });
+      }
+      if (intent.status === 'canceled') throw new ValidationError('Payment was cancelled. Start a new checkout.');
+      assertBinding(order, intent);
+      const prefix = intent.id + '_secret_';
+      if (!intent.client_secret?.startsWith(prefix) || !intent.client_secret.slice(prefix.length).trim()) {
+        throw new ValidationError('Payment secret is missing or invalid.');
+      }
+      if (!order.transactionKey) {
         await tx.order.update({ where: { id: order.id }, data: { transactionKey: intent.id } });
       }
-      return { clientSecret: intent.client_secret!, paymentIntentId: intent.id, amount: intent.amount, currency: intent.currency };
+      return { clientSecret: intent.client_secret, paymentIntentId: intent.id, amount: intent.amount, currency: intent.currency };
     });
   }
 
@@ -258,14 +278,18 @@ export class PaymentsService {
         if (order.paymentProvider === 'paypal') {
           if (await this.paypal.beforeCancel(tx, order) === 'paid') return 'paid' as const;
         } else {
-        const stripe = this.requireStripe();
-        const intent = await stripe.paymentIntents.retrieve(order.transactionKey);
-        if (intent.id !== order.transactionKey || intent.currency !== STORE_CURRENCY || intent.amount !== order.totalCents || (intent.status === 'succeeded' && intent.amount_received !== order.totalCents)) throw new ValidationError('Payment binding, amount or currency mismatch.');
-        if (intent.status === 'succeeded') {
-          await this.recordPayment(tx, order);
-          return 'paid' as const;
-        }
-        if (intent.status !== 'canceled') await stripe.paymentIntents.cancel(intent.id, {}, { idempotencyKey: `cancel-${order.id}` });
+          const stripe = this.requireStripe();
+          const intent = await stripe.paymentIntents.retrieve(order.transactionKey);
+          assertBinding(order, intent);
+          if (intent.status === 'succeeded') {
+            await this.recordPayment(tx, order);
+            return 'paid' as const;
+          }
+          if (intent.status !== 'canceled') {
+            const result = await stripe.paymentIntents.cancel(intent.id, {}, { idempotencyKey: `cancel-${order.id}` });
+            assertBinding(order, result);
+            if (result.status !== 'canceled') throw new ValidationError('Payment cancellation is not confirmed.');
+          }
         }
       }
       await releaseReservation(tx, order);
@@ -361,11 +385,12 @@ export class PaymentsService {
         signature,
         Env.STRIPE_WEBHOOK_SECRET,
       );
-    } catch (err) {
-      logger.warn({ err }, 'Stripe webhook signature verification failed');
+    } catch {
+      logger.warn('Stripe webhook signature verification failed');
       throw new ValidationError('Invalid webhook signature.');
     }
 
+    if (event.livemode !== liveStripe()) throw new ValidationError('Wrong Stripe event mode.');
     const object = event.data.object as Stripe.PaymentIntent | Stripe.Charge;
     const intentId = event.type === 'charge.refunded'
       ? (typeof (object as Stripe.Charge).payment_intent === 'string' ? (object as Stripe.Charge).payment_intent as string : ((object as Stripe.Charge).payment_intent as Stripe.PaymentIntent | null)?.id)
@@ -397,7 +422,7 @@ export class PaymentsService {
         // Cumulative amount is monotonic, including events arriving out of order.
         await this.recordPayment(tx, order, Math.max(order.refundedCents, amount));
       } else if (event.type === 'payment_intent.canceled') {
-        if (order.paymentStatus === 'pending') {
+        if (order.status === 'pending' && order.paymentStatus === 'pending') {
           await releaseReservation(tx, order);
           await tx.orderStatusHistory.create({ data: { orderId: order.id, status: 'cancelled', note: 'Stripe payment cancelled; reservation released.' } });
         }

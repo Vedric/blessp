@@ -941,7 +941,7 @@
       },
       "processors": {
         "title": "5. Service Providers and Sharing",
-        "content": "We share personal information only with the providers needed to operate the shop, and only to the extent necessary:\n\n• Stripe, our payment processor, receives the information required to charge your payment method and prevent fraud.\n• Resend or Postmark deliver our transactional and marketing emails.\n• Google and Apple act as sign-in providers when you choose social login.\n• Shipping carriers receive your name, delivery address and, when provided, phone number in order to deliver your order.\n• Our hosting and infrastructure providers store the information described in this policy on our behalf.\n\nEach provider is bound by contractual confidentiality and security obligations and may not use your information for its own purposes. We may also disclose information where the law requires it, for example to comply with a court order."
+        "content": "We share personal information only with the providers needed to operate the shop, and only to the extent necessary:\n\n• Stripe or PayPal processes your payment, depending on your choice. The provider receives the information needed to collect payment and prevent fraud.\n• Resend or Postmark deliver our transactional and marketing emails.\n• Google and Apple act as sign-in providers when you choose social login.\n• Shipping carriers receive your name, delivery address and, when provided, phone number in order to deliver your order. When automatic tracking is enabled, Shippo uses a shipment reference to provide tracking updates.\n• Our hosting and infrastructure providers store the information described in this policy on our behalf.\n\nEach provider is bound by contractual confidentiality and security obligations and may not use your information for its own purposes. We may also disclose information where the law requires it, for example to comply with a court order."
       },
       "transfers": {
         "title": "6. International Transfers",
@@ -1094,6 +1094,24 @@
     "disable": "Disable notifications"
   },
   "shipment": {
+    "track": "Track my parcel",
+    "automatic": "Automatic tracking with Shippo",
+    "metadata": "Set the Shippo transaction metadata to {{number}} exactly. The first carrier scan confirms dispatch.",
+    "reference": "Shippo transaction ID",
+    "attach": "Link label",
+    "detach": "Switch to manual tracking",
+    "keepLabel": "Automatic tracking will stop. The label stays valid at Shippo. Update this shipment manually from now on.",
+    "confirmDetach": "Confirm manual tracking",
+    "failed": "Unable to update tracking. Check the order reference and label in Shippo, then refresh this page.",
+    "states": {
+      "PRE_TRANSIT": "Label created. Waiting for the first scan.",
+      "TRANSIT": "The carrier has the parcel.",
+      "UNKNOWN": "Waiting for carrier updates.",
+      "RETURNED": "Parcel returned. Check receipt before restocking or refunding.",
+      "FAILURE": "Delivery issue. Check with the carrier.",
+      "STOPPED": "Tracking paused. Check with the carrier.",
+      "UNAVAILABLE": "Tracking unavailable. Another check is scheduled."
+    },
     "carrier": "Carrier",
     "number": "Tracking number",
     "instruction": "For tracked parcels, fill in both fields before marking the order as shipped.",

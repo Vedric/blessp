@@ -11,6 +11,20 @@ module.exports = function installProviderFixtures(app) {
     ...regions, ON: [{ code: 'HST', rateMilliPercent: 13000, taxShipping: true }],
   }));
   Env.PAYPAL_CLIENT_ID = 'synthetic'; Env.PAYPAL_CLIENT_SECRET = 'synthetic'; Env.PAYPAL_WEBHOOK_ID = 'synthetic'; Env.PAYPAL_ENVIRONMENT = 'sandbox';
+  // The tracking worker stays off. Only synthetic labels are readable.
+  Env.SHIPPO_API_KEY = 'shippo_test_fixture';
+  const fetchLocal = global.fetch;
+  global.fetch = async (input, options) => {
+    const url = new URL(input);
+    if (url.hostname !== 'api.goshippo.com') return fetchLocal(input, options);
+    if ((options.method || 'GET') !== 'GET' || options.headers.Authorization !== 'ShippoToken shippo_test_fixture') throw new Error('Invalid shipping request');
+    const id = url.pathname.split('/').pop();
+    if (!/^[a-f0-9]{32}$/.test(id)) return new Response(null, { status: 404 });
+    return Response.json({
+      object_id: id, test: true, status: 'SUCCESS', metadata: 'BLP-' + id.toUpperCase(),
+      tracking_number: 'CA123456789', tracking_status: 'PRE_TRANSIT', rate: { provider: 'Canada Post' },
+    });
+  };
   // Keep the real Stripe signature verifier and all database writes.
   const Stripe = require('../server/node_modules/stripe');
   const { PaymentsService } = require('../server/dist/features/payments/payments.service');
@@ -20,7 +34,7 @@ module.exports = function installProviderFixtures(app) {
     paymentIntents: {
       async create(data) {
         const id = 'pi_' + crypto.randomUUID();
-        const intent = { ...data, id, client_secret: id + '_secret_isolated', status: 'requires_payment_method' };
+        const intent = { ...data, id, livemode: false, client_secret: id + '_secret_isolated', status: 'requires_payment_method' };
         intents.set(id, intent);
         return intent;
       },

@@ -10,7 +10,7 @@ import { formatCad as formatPrice } from '@/context/CurrencyContext';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { cn } from '@/lib/utils';
 
-type GuestOrder = Pick<Order, 'carrier' | 'trackingNumber' | 'taxLines' | 'orderNumber' | 'status' | 'paymentStatus' | 'totalCents' | 'refundedCents' | 'items'>;
+type GuestOrder = Pick<Order, 'carrier' | 'trackingNumber' | 'trackingUrl' | 'taxLines' | 'orderNumber' | 'status' | 'paymentStatus' | 'totalCents' | 'refundedCents' | 'items'>;
 const steps = ['pending', 'paid', 'confirmed', 'processing', 'shipped', 'delivered'];
 
 export default function GuestOrderPage() {

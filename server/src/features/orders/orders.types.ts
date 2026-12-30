@@ -30,6 +30,8 @@ export interface OrderResponse {
   expiresAt: Date | null;
   carrier: string | null;
   trackingNumber: string | null;
+  trackingUrl: string | null;
+  shippo?: { enabled: boolean; id: string | null; state: string | null };
   transactionKey: string | null;
   shippingAddress: Record<string, unknown> | null;
   billingAddress: Record<string, unknown> | null;

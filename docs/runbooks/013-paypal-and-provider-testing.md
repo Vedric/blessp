@@ -1,5 +1,7 @@
 # 013. PayPal, cartes et connexions externes
 
+Voir le [guide des encaissements et des expéditions au Canada](014-encaissement-et-expedition.md).
+
 Révision : 17 septembre 2026. Intégration locale et contrats simulés ; les comptes fournisseurs restent à créer et à recetter. Voir [le lancement depuis zéro](../GUIDE_LANCEMENT.md).
 
 ## Moyens demandés

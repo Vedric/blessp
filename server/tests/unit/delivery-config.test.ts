@@ -59,6 +59,21 @@ describe('Production environment fails closed', () => {
     process.env.TAX_RULES_JSON = JSON.stringify({ QC: [] });
     expect(load).toThrow('Configuration rejected');
   });
+  it('keeps test labels and payments out of live operations', () => {
+    production();
+    process.env.SHIPPO_API_KEY = 'shippo_test_fixture';
+    expect(load().SHIPPO_API_KEY).toBe('shippo_test_fixture');
+    process.env.SHIPPO_API_KEY = 'shippo_live_fixture';
+    expect(load).toThrow('Invalid Shippo key');
+    process.env.STRIPE_SECRET_KEY = 'sk_live_local';
+    process.env.SHIPPO_API_KEY = 'shippo_test_fixture';
+    expect(load).toThrow('Invalid Shippo key');
+    process.env.SHIPPO_API_KEY = 'shippo_live_fixture';
+    Object.assign(process.env, { PAYPAL_CLIENT_ID: 'test', PAYPAL_CLIENT_SECRET: 'test', PAYPAL_WEBHOOK_ID: 'test', PAYPAL_ENVIRONMENT: 'sandbox' });
+    expect(load).toThrow('same payment mode');
+    process.env.PAYPAL_ENVIRONMENT = 'live';
+    expect(load().SHIPPO_API_KEY).toBe('shippo_live_fixture');
+  });
   it('rejects partial or mismatched push keys without exposing them', () => {
     production();
     const webPush = require('web-push');

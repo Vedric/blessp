@@ -22,7 +22,7 @@ function checkout(productId: string) {
 }
 function event(order: { id: string; totalCents: number }, id: string, refunded?: number) {
   const type = refunded === undefined ? 'payment_intent.succeeded' : 'charge.refunded';
-  const payload = JSON.stringify({ id, type, data: { object: {
+  const payload = JSON.stringify({ id, type, livemode: false, data: { object: {
     id: refunded === undefined ? 'pi_resilience' : 'ch_resilience', payment_intent: 'pi_resilience',
     amount: order.totalCents, amount_received: order.totalCents, amount_refunded: refunded,
     currency: 'cad', metadata: { orderId: order.id },
@@ -97,7 +97,7 @@ it('expiry racing a successful webhook reconciles payment before releasing any s
   const webhookArrived = new Promise<void>(resolve => { verified = resolve; });
   const remote = {
     webhooks: { constructEvent: (...args: Parameters<typeof Stripe.webhooks.constructEvent>) => { const result = Stripe.webhooks.constructEvent(...args); verified(); return result; } },
-    paymentIntents: { retrieve: jest.fn(async () => { entered(); await held; return { id: 'pi_resilience', currency: 'cad', amount: order.totalCents, amount_received: order.totalCents, status: 'succeeded' }; }), cancel: jest.fn() },
+    paymentIntents: { retrieve: jest.fn(async () => { entered(); await held; return { id: 'pi_resilience', livemode: false, metadata: { orderId: order.id }, currency: 'cad', amount: order.totalCents, amount_received: order.totalCents, status: 'succeeded' }; }), cancel: jest.fn() },
   };
   jest.spyOn(PaymentsService.prototype as any, 'requireStripe').mockReturnValue(remote);
   const service = new PaymentsService(new OrdersRepository());
@@ -146,7 +146,7 @@ it.each(['distinct', 'equal'])('unreconciled payments cannot starve later reserv
   expect((await prisma.order.findUniqueOrThrow({ where: { id: responses[25].body.data.id } })).status).toBe('cancelled');
   expect(retrieve).toHaveBeenCalledTimes(25);
   // Recover the provider. Previously blocked payments must be visited again.
-  retrieve.mockImplementation(async id => ({ id, currency: 'cad', amount: 10000, status: 'canceled' }));
+  retrieve.mockImplementation(async id => ({ id, livemode: false, metadata: { orderId: id.slice(3) }, currency: 'cad', amount: 10000, status: 'canceled' }));
   await service.expireReservations();
   expect(await prisma.order.count({ where: { status: 'cancelled' } })).toBe(26);
   expect((await prisma.productVariant.findUniqueOrThrow({ where: { id: p.variants[0].id } })).stock).toBe(26);

@@ -62,7 +62,8 @@ const LOCAL_CSP = cspHeader(false);
  * These complement helmet's defaults with stricter policies tuned for
  * the payment and OAuth surfaces we ship.
  */
-export function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
+export function securityHeaders(req: Request, res: Response, next: NextFunction): void {
+  const checkout = /^\/checkout\/?$/.test(req.path);
   const production = Env.NODE_ENV === 'production';
   // WebKit upgrades even loopback subresources with this directive. Keep
   // HTTPS enforcement in production while allowing local HTTP development.
@@ -73,7 +74,7 @@ export function securityHeaders(_req: Request, res: Response, next: NextFunction
     'X-Frame-Options': 'DENY',
     'X-XSS-Protection': '0',
     'Content-Security-Policy': production ? PRODUCTION_CSP : LOCAL_CSP,
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Referrer-Policy': checkout ? 'no-referrer' : 'strict-origin-when-cross-origin',
     'Permissions-Policy': [
       'accelerometer=()',
       'autoplay=(self)',
@@ -99,5 +100,6 @@ export function securityHeaders(_req: Request, res: Response, next: NextFunction
     'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     'Cross-Origin-Resource-Policy': 'same-site',
   });
+  if (checkout) res.setHeader('Cache-Control', 'private, no-store');
   next();
 }

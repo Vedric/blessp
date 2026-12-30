@@ -1,5 +1,7 @@
 # Configuration de la livraison, du support et du contrôle de lancement
 
+Voir le [guide des encaissements et des expéditions au Canada](014-encaissement-et-expedition.md).
+
 ## État commercial connu
 
 La boutique est prévue à Montréal, au Québec. Le lancement vise uniquement le Canada avec paiement en CAD. Les montants de démonstration restent à valider. Le domaine, les comptes prestataires, le stock vendable et les conditions de retour restent à préparer.

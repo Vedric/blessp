@@ -23,6 +23,7 @@ router.get('/mine', ordersController.listMine);
 router.get('/', authorizeAdmin, ordersController.listAll);
 router.get('/:id', ordersController.getOne);
 router.get('/:id/timeline', ordersController.getTimeline);
+router.post('/:id/shipping-label', authorizeAdmin, ordersController.shippingLabel);
 router.patch('/:id/status', authorizeAdmin, ordersController.updateStatus);
 
 export { router as ordersRouter };
