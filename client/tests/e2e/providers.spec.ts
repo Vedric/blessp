@@ -44,7 +44,7 @@ const stripeScript = `
 test.beforeEach(async ({ page }) => {
   await page.route('https://js.stripe.com/**', route => route.fulfill({ contentType: 'application/javascript', body: stripeScript }));
   test.info().annotations.push({ type: 'provider-boundary', description: 'SDKs and provider responses are synthetic; app routes, persistence and browser navigation are real.' });
-  await page.addInitScript(() => { localStorage.setItem('preferred_language', 'en'); localStorage.setItem('blessp_cookie_consent', 'rejected'); localStorage.setItem('blessp_mfa_reminded_at', String(Date.now())); });
+  await page.addInitScript(() => { if (!localStorage.getItem('preferred_language')) localStorage.setItem('preferred_language', 'en'); localStorage.setItem('blessp_cookie_consent', 'rejected'); localStorage.setItem('blessp_mfa_reminded_at', String(Date.now())); });
 });
 for (const provider of ['Google', 'Apple']) {
   test(`${provider}: creates account and preserves protected destination`, async ({ page }) => {
@@ -88,7 +88,7 @@ test('blocked Google popup shows an actionable error and allows another attempt'
 
 async function settleTwice(page: Page, order: { id: string; transactionKey: string; totalCents: number }) {
   const Stripe = require('../../../server/node_modules/stripe');
-  const data = JSON.stringify({ id: 'evt_' + crypto.randomUUID(), type: 'payment_intent.succeeded',
+  const data = JSON.stringify({ id: 'evt_' + crypto.randomUUID(), type: 'payment_intent.succeeded', livemode: false,
     data: { object: { id: order.transactionKey, currency: 'cad', amount: order.totalCents, amount_received: order.totalCents, metadata: { orderId: order.id } } } });
   const signature = Stripe.webhooks.generateTestHeaderString({ payload: data, secret: process.env.STRIPE_WEBHOOK_SECRET });
   const notify = () => page.request.post('/api/v1/payments/webhook', { data, headers: { 'Content-Type': 'application/json', 'stripe-signature': signature } });
@@ -201,7 +201,10 @@ test('a member returns from a simulated card challenge and sees the set only con
   expect(order.userId).toBeTruthy();
   expect(order.items).toMatchObject([{ productId: set.id, reservedVariantIds: [hoodie.id, pants.id] }]);
   expect(await stock()).toEqual([0, 0]);
-  await page.goto('/checkout?payment_intent_client_secret=' + encodeURIComponent(pending.clientSecret) + '&redirect_status=succeeded');
+  expect(pending).not.toHaveProperty('clientSecret');
+  const redirect = await page.goto('/checkout?payment_intent_client_secret=' + encodeURIComponent(order.transactionKey + '_secret_isolated') + '&redirect_status=succeeded');
+  expect(redirect?.headers()['cache-control']).toContain('no-store');
+  expect(redirect?.headers()['referrer-policy']).toBe('no-referrer');
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page.getByRole('button', { name: 'Check my payment' })).toBeVisible();
   await expect(page.getByText(/order confirmed/i)).toHaveCount(0);
@@ -346,11 +349,16 @@ test('card checkout keeps distinct billing after reload, retries a decline and w
   await expect(due).toContainText('HST (13 %)');
   await expect(due).toContainText('$12.99 CAD');
   await expect(due).toContainText('$112.93 CAD');
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('_secret_');
+  expect(await page.evaluate(() => (window as any).paymentFields.wallets)).toEqual({ applePay: 'auto', googlePay: 'auto' });
   // Another tab adds one unit and a second variant after the reservation.
   await page.evaluate(() => {
     const [item] = JSON.parse(localStorage.getItem('blessp_guest_cart')!);
     const pending = JSON.parse(sessionStorage.getItem('blessp_checkout_pending')!);
-    sessionStorage.setItem('blessp_checkout_pending', JSON.stringify({ ...pending, total: 1, taxLines: [], discount: 1 }));
+    sessionStorage.setItem('blessp_checkout_pending', JSON.stringify({ ...pending, clientSecret: 'pi_stale_secret_old',
+      shipping: { ...pending.shipping, addressLine1: 'Stale delivery address' },
+      billing: { ...pending.billing, addressLine1: 'Stale billing address' },
+      total: 1, taxLines: [], discount: 1 }));
     localStorage.setItem('blessp_guest_cart', JSON.stringify([
       { ...item, quantity: 2 }, { ...item, size: 'L', id: crypto.randomUUID() },
     ]));
@@ -358,11 +366,17 @@ test('card checkout keeps distinct billing after reload, retries a decline and w
   await page.route('**/orders/guest/lookup', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('Could not verify the order');
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('_secret_');
+  expect(await page.evaluate(() => (window as any).paymentFields)).toBeUndefined();
   await expect(pay).toBeDisabled();
+  const resumed = page.waitForResponse('**/payments/guest-create-intent');
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  expect((await resumed).headers()['cache-control']).toContain('no-store');
   await expect(due).toContainText('$112.93 CAD');
   await expect(due).toContainText('HST (13 %)');
   await expect(page.locator('main')).not.toContainText('$0.01 CAD');
+  await expect(page.locator('main')).not.toContainText('Stale delivery address');
+  await expect(page.locator('main')).toContainText('1 Test St');
   await expect(page.locator('main').getByText(/^Checkout Hoodie [0-9a-f-]{36}$/)).toHaveCount(1);
   await expect(page.locator('main')).toContainText('$89.99 CAD');
   await expect(page.locator('main')).not.toContainText('$179.98 CAD');
@@ -399,4 +413,63 @@ test('card checkout keeps distinct billing after reload, retries a decline and w
   ]);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await page.evaluate(() => sessionStorage.getItem('blessp_checkout_pending'))).toBeNull();
+});
+
+test('admin checks payment and label, then returns to manual shipping on a narrow phone', async ({ page }, testInfo) => {
+  test.setTimeout(60000);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/signin');
+  await page.locator('#email').fill(process.env.ADMIN_EMAIL!);
+  await page.locator('#password').fill(process.env.ADMIN_PASSWORD!);
+  await page.locator('main form button[type=submit]').click();
+  await expect(page).not.toHaveURL(/\/signin/);
+  await page.evaluate(() => localStorage.setItem('preferred_language', 'fr'));
+  const id = crypto.randomBytes(16).toString('hex');
+  const orderNumber = 'BLP-' + id.toUpperCase();
+  const order = await db.order.create({ data: {
+    orderNumber, status: 'processing', paymentStatus: 'paid', totalCents: 5000,
+    items: { create: { productKey: 'label-check', productName: 'Hoodie', quantity: 2, unitPriceCents: 2500 } },
+    paymentProvider: 'paypal', transactionKey: 'PP' + id, guestEmail: id + '@example.invalid',
+    shippingAddress: { firstName: 'Test', lastName: 'Colis', addressLine1: '1 rue Test', addressLine2: 'Appartement 123', city: 'Montréal', province: 'QC', postalCode: 'H2X 1Y4' },
+  } });
+  try {
+    await page.goto('/admin/orders');
+    const toggle = page.getByRole('button', { name: new RegExp(orderNumber) });
+    await expect(toggle).toContainText('2 articles');
+    await expect(toggle).toContainText('CAD');
+    await toggle.click();
+    await expect(page.locator('main')).toContainText('Appartement 123');
+    await expect(page.locator('main')).toContainText('PayPal · PP' + id);
+    const reference = page.getByRole('textbox', { name: 'Identifiant de transaction Shippo' });
+    const attach = page.getByRole('button', { name: 'Associer l’étiquette' });
+    await reference.fill('incorrect');
+    await expect(attach).toBeDisabled();
+    await reference.fill('0'.repeat(32));
+    await attach.click();
+    await expect(page.getByRole('alert')).toContainText('Mise à jour impossible');
+    await reference.fill(id);
+    await attach.click();
+    await expect(page.locator('main')).toContainText('En attente du premier scan');
+    const select = page.getByRole('combobox', { name: /Mettre à jour le statut/ });
+    await expect(select).toBeDisabled();
+    await expect(select).toHaveValue('processing');
+    await expect(page.getByRole('link', { name: 'Suivre mon colis' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    await page.getByText('En attente du premier scan', { exact: false }).evaluate(node => node.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: testInfo.outputPath('admin-tracking.png') });
+    await page.reload();
+    await toggle.click();
+    await page.getByRole('button', { name: 'Passer au suivi manuel' }).click();
+    await page.getByRole('button', { name: 'Confirmer le suivi manuel' }).click();
+    await expect(select).toBeEnabled();
+    await expect(page.locator('main')).not.toContainText('CA123456789');
+    await page.getByRole('textbox', { name: 'Transporteur', exact: true }).fill('UPS');
+    await page.getByRole('textbox', { name: 'Numéro de suivi', exact: true }).fill('1Z1234567');
+    await select.selectOption('shipped');
+    await expect(page.getByRole('link', { name: 'Suivre mon colis' })).toHaveAttribute('href', 'https://www.ups.com/track?tracknum=1Z1234567');
+    expect(await db.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: 'shipped', shippoId: null });
+  } finally {
+    await db.emailOutbox.deleteMany({ where: { id: 'order:' + order.id + ':shipped' } });
+    await db.order.delete({ where: { id: order.id } });
+  }
 });

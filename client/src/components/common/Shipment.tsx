@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-export function Shipment({ order }: { order: { carrier?: string | null; trackingNumber?: string | null } }) {
+export function Shipment({ order }: { order: { carrier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null } }) {
   const { t } = useTranslation();
   if (!order.carrier || !order.trackingNumber) return null;
   return (
@@ -8,6 +8,10 @@ export function Shipment({ order }: { order: { carrier?: string | null; tracking
       <p className="font-medium">{t('shipment.carrier')} · {order.carrier}</p>
       <p className="mt-1 text-neutral-700">{t('shipment.number')}</p>
       <p className="mt-1 select-all break-all font-mono">{order.trackingNumber}</p>
+      {order.trackingUrl && (
+        <a className="mt-2 inline-flex min-h-11 items-center font-medium underline underline-offset-4" href={order.trackingUrl}
+          target="_blank" rel="noopener noreferrer">{t('shipment.track')}</a>
+      )}
     </div>
   );
 }

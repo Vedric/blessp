@@ -145,21 +145,21 @@ describe('Customer and administrator HTTP contracts', () => {
   });
   it('checks payment ownership before contacting Stripe and cancels through the public contract', async () => {
     const user = await registerTestUser(); const order = await guestOrder();
-    const remote = { paymentIntents: { create: jest.fn().mockResolvedValue({ id: 'pi_http', client_secret: 'pi_http_secret', amount: order.totalCents, currency: 'cad' }), retrieve: jest.fn(), cancel: jest.fn().mockResolvedValue({}) } };
+    const remote = { paymentIntents: { create: jest.fn().mockResolvedValue({ id: 'pi_http', livemode: false, client_secret: 'pi_http_secret_test', metadata: { orderId: order.id }, status: 'requires_payment_method', amount: order.totalCents, currency: 'cad' }), retrieve: jest.fn(), cancel: jest.fn().mockResolvedValue({ id: 'pi_http', status: 'canceled', livemode: false, metadata: { orderId: order.id }, amount: order.totalCents, currency: 'cad' }) } };
     jest.spyOn(PaymentsService.prototype as any, 'requireStripe').mockReturnValue(remote);
     await request(app).post('/api/v1/payments/create-intent').set(bearer(user.accessToken)).send({ orderId: order.id }).expect(403);
     await request(app).post('/api/v1/payments/guest-create-intent').send({ orderId: order.id, email: 'wrong@example.com' }).expect(403);
-    await request(app).post('/api/v1/payments/guest-create-intent').send({ orderId: order.id, email: 'guest@example.com' }).expect(201);
+    await request(app).post('/api/v1/payments/guest-create-intent').send({ orderId: order.id, email: 'guest@example.com' }).expect(201).expect('Cache-Control', /no-store/);
     expect(remote.paymentIntents.create).toHaveBeenCalledTimes(1);
     await request(app).post('/api/v1/payments/cancel').send({ orderId: order.id, email: 'wrong@example.com' }).expect(403);
-    remote.paymentIntents.retrieve.mockResolvedValue({ id: 'pi_http', amount: order.totalCents, currency: 'cad', status: 'requires_payment_method' });
+    remote.paymentIntents.retrieve.mockResolvedValue({ id: 'pi_http', livemode: false, metadata: { orderId: order.id }, amount: order.totalCents, currency: 'cad', status: 'requires_payment_method' });
     await request(app).post('/api/v1/payments/cancel').send({ orderId: order.id, email: 'guest@example.com' }).expect(204);
     expect(remote.paymentIntents.cancel).toHaveBeenCalledTimes(1);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('cancelled');
   });
   it('keeps stock reserved on Stripe outages or mismatched reconciliation amounts', async () => {
     const order = await guestOrder(); await prisma.order.update({ where: { id: order.id }, data: { transactionKey: 'pi_http' } });
-    const remote = { paymentIntents: { retrieve: jest.fn().mockRejectedValueOnce(new Error('Timeout')).mockResolvedValue({ id: 'pi_http', amount: 1, amount_received: 1, currency: 'cad', status: 'succeeded' }) } };
+    const remote = { paymentIntents: { retrieve: jest.fn().mockRejectedValueOnce(new Error('Timeout')).mockResolvedValue({ id: 'pi_http', livemode: false, metadata: { orderId: order.id }, amount: 1, amount_received: 1, currency: 'cad', status: 'succeeded' }) } };
     jest.spyOn(PaymentsService.prototype as any, 'requireStripe').mockReturnValue(remote);
     await request(app).post('/api/v1/payments/cancel').send({ orderId: order.id, email: 'guest@example.com' }).expect(500);
     await request(app).post('/api/v1/payments/cancel').send({ orderId: order.id, email: 'guest@example.com' }).expect(422);

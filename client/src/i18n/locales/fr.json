@@ -941,7 +941,7 @@
       },
       "processors": {
         "title": "5. Prestataires de services et communication",
-        "content": "Nous ne communiquons vos renseignements personnels qu'aux prestataires nécessaires à l'exploitation de la boutique, et uniquement dans la mesure requise :\n\n• Stripe, notre processeur de paiement, reçoit les renseignements nécessaires pour débiter votre moyen de paiement et prévenir la fraude.\n• Resend ou Postmark acheminent nos courriels transactionnels et marketing.\n• Google et Apple agissent comme fournisseurs de connexion lorsque vous choisissez la connexion sociale.\n• Les transporteurs reçoivent votre nom, votre adresse de livraison et, le cas échéant, votre numéro de téléphone afin de livrer votre commande.\n• Nos fournisseurs d'hébergement et d'infrastructure stockent pour notre compte les renseignements décrits dans la présente politique.\n\nChaque prestataire est lié par des obligations contractuelles de confidentialité et de sécurité et ne peut utiliser vos renseignements à ses propres fins. Nous pouvons aussi communiquer des renseignements lorsque la loi l'exige, par exemple pour nous conformer à une ordonnance d'un tribunal."
+        "content": "Nous ne communiquons vos renseignements personnels qu'aux prestataires nécessaires à l'exploitation de la boutique, et uniquement dans la mesure requise :\n\n• Stripe ou PayPal traite le paiement selon votre choix. Le prestataire reçoit les informations utiles au règlement et à la prévention de la fraude.\n• Resend ou Postmark acheminent nos courriels transactionnels et marketing.\n• Google et Apple agissent comme fournisseurs de connexion lorsque vous choisissez la connexion sociale.\n• Les transporteurs reçoivent votre nom, votre adresse de livraison et, le cas échéant, votre numéro de téléphone afin de livrer votre commande. Lorsque le suivi automatique est activé, Shippo permet de suivre votre colis à partir de la référence d’expédition.\n• Nos fournisseurs d'hébergement et d'infrastructure stockent pour notre compte les renseignements décrits dans la présente politique.\n\nChaque prestataire est lié par des obligations contractuelles de confidentialité et de sécurité et ne peut utiliser vos renseignements à ses propres fins. Nous pouvons aussi communiquer des renseignements lorsque la loi l'exige, par exemple pour nous conformer à une ordonnance d'un tribunal."
       },
       "transfers": {
         "title": "6. Transferts hors Québec et hors Canada",
@@ -1094,6 +1094,24 @@
     "disable": "Désactiver les notifications"
   },
   "shipment": {
+    "track": "Suivre mon colis",
+    "automatic": "Suivi automatique avec Shippo",
+    "metadata": "La référence {{number}} doit figurer seule dans le champ metadata de la transaction Shippo. Le premier scan confirme l’expédition.",
+    "reference": "Identifiant de transaction Shippo",
+    "attach": "Associer l’étiquette",
+    "detach": "Passer au suivi manuel",
+    "keepLabel": "Le suivi automatique va s’arrêter. L’étiquette reste valide chez Shippo. Les mises à jour devront être saisies ici.",
+    "confirmDetach": "Confirmer le suivi manuel",
+    "failed": "Mise à jour impossible. Vérifiez la référence de commande et l’étiquette dans Shippo, puis actualisez la page.",
+    "states": {
+      "PRE_TRANSIT": "Étiquette créée. En attente du premier scan.",
+      "TRANSIT": "Le transporteur a pris en charge le colis.",
+      "UNKNOWN": "En attente d’informations du transporteur.",
+      "RETURNED": "Colis retourné. Vérifiez sa réception avant de modifier le stock ou de rembourser.",
+      "FAILURE": "Incident de livraison. Vérifiez le dossier avec le transporteur.",
+      "STOPPED": "Suivi automatique suspendu. Vérifiez le dossier avec le transporteur.",
+      "UNAVAILABLE": "Transporteur indisponible. Une nouvelle vérification est prévue."
+    },
     "carrier": "Transporteur",
     "number": "Numéro de suivi",
     "instruction": "Si le colis a un suivi, renseignez les deux champs avant de le marquer comme expédié.",

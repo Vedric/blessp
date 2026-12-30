@@ -142,7 +142,7 @@ export function storefrontRouter(publicPath: string): Router {
       .replace(/<title>[\s\S]*?<\/title>/i, '')
       .replace(/<meta\b[^>]*(?:name|property)="(?:description|robots|og:(?:type|title|description|url|image(?::width|:height)?)|twitter:(?:title|description|image))"[^>]*>/gi, '')
       .replace('</head>', () => `${metadata}\n</head>`);
-    res.status(status).set('Cache-Control', 'no-cache').set('X-Robots-Tag', robots).type('html').send(html);
+    res.status(status).set('Cache-Control', PRIVATE_PAGE.test(pathname) ? 'private, no-store' : 'no-cache').set('X-Robots-Tag', robots).type('html').send(html);
   });
   return router;
 }

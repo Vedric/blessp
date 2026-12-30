@@ -29,15 +29,23 @@ export const OrderQuerySchema = z.object({
   status: z.enum(['pending', 'paid', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']).optional(),
 });
 
+export const ShipmentSchema = z.strictObject({
+  carrier: z.string().trim().min(2).max(60).regex(/^[\p{L}\d .'-]+$/u),
+  trackingNumber: z.string().trim().min(4).max(64).regex(/^[A-Za-z0-9-]+$/),
+});
+
+export const ShippoIdSchema = z.string().trim().regex(/^[0-9a-f]{32}$/);
+export const ShippingLabelSchema = z.strictObject({
+  id: ShippoIdSchema,
+  action: z.enum(['attach', 'detach']),
+});
+
 export const UpdateOrderStatusSchema = z.object({
   status: z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], {
     error: 'A valid order status is required.',
   }),
   note: z.string().max(500).trim().optional(),
-  shipment: z.strictObject({
-    carrier: z.string().trim().min(2).max(60).regex(/^[\p{L}\d .'-]+$/u),
-    trackingNumber: z.string().trim().min(4).max(64).regex(/^[A-Za-z0-9-]+$/),
-  }).optional(),
+  shipment: ShipmentSchema.optional(),
 }).strict().refine(data => !data.shipment || data.status === 'shipped', {
   path: ['shipment'], message: 'Tracking details are only accepted at dispatch.',
 });

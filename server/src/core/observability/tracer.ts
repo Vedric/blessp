@@ -41,7 +41,11 @@ export function startTracer(): void {
     resource,
     traceExporter,
     instrumentations: [
-      new HttpInstrumentation(), new ExpressInstrumentation(), new PgInstrumentation(),
+      new HttpInstrumentation({
+        // Do not export payment return query strings, including legacy HTTP attributes.
+        ignoreIncomingRequestHook: request => /^\/checkout\/?(\?|$)/.test(request.url ?? ''),
+      }),
+      new ExpressInstrumentation(), new PgInstrumentation(),
     ],
   });
 

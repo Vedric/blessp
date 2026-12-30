@@ -36,4 +36,4 @@ process.env.OTEL_ENABLED = 'false';
 process.env.SUPPORT_EMAIL = 'support@example.invalid';
 delete process.env.SHIPPING_RATES_JSON;
 delete process.env.TAX_RULES_JSON;
-for (const key of ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_WEBHOOK_ID', 'PAYPAL_ENVIRONMENT']) delete process.env[key];
+for (const key of ['SHIPPO_API_KEY', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_WEBHOOK_ID', 'PAYPAL_ENVIRONMENT']) delete process.env[key];

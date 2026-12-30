@@ -1,3 +1,4 @@
+import { ShippingLabel } from './ShippingLabel';
 import { TaxBreakdown } from '@/components/common/TaxBreakdown';
 import { Shipment } from '@/components/common/Shipment';
 import { Pagination } from '@/components/common/Pagination';
@@ -7,7 +8,7 @@ import { motion } from 'framer-motion';
 import { ChevronDown, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '@/lib/api';
-import { formatPrice, formatDate, cn } from '@/lib/utils';
+import { formatPrice, cn } from '@/lib/utils';
 import { AdminRefundDialog } from './AdminRefundDialog';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import type { Order, PaginatedResponse } from '@/lib/types';
@@ -38,7 +39,8 @@ const statusStyles: Record<string, string> = {
 const nextStatuses: Record<string, string[]> = { pending: ['cancelled'], paid: ['confirmed'], confirmed: ['processing'], processing: ['shipped'], shipped: ['delivered'] };
 
 export default function AdminOrdersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const date = new Intl.DateTimeFormat(i18n.language.startsWith('fr') ? 'fr-CA' : 'en-CA', { dateStyle: 'long', timeZone: 'America/Toronto' });
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -167,6 +169,7 @@ export default function AdminOrdersPage() {
             <div className="mt-8 space-y-2">
               {orders.map((order) => {
                 const statusClass = statusStyles[order.status] || statusStyles.pending;
+                const linked = Boolean(order.shippo?.id);
                 const isExpanded = expandedOrder === order.id;
 
                 return (
@@ -175,6 +178,7 @@ export default function AdminOrdersPage() {
                     className="border border-neutral-100"
                   >
                     <button
+                      aria-expanded={isExpanded}
                       onClick={() => {
                         setCarrier('');
                         setTrackingNumber('');
@@ -194,13 +198,13 @@ export default function AdminOrdersPage() {
                         {t(`orders.status.${order.status}`)}
                       </span>
                       <span className="text-sm text-neutral-500">
-                        {formatDate(order.createdAt)}
+                        {date.format(new Date(order.createdAt))}
                       </span>
                       <span className="text-sm text-neutral-500">
-                        {t('admin.orders.itemCount', { count: order.items.length })}
+                        {t('admin.orders.itemCount', { count: order.items.reduce((total, item) => total + item.quantity, 0) })}
                       </span>
                       <span className="ml-auto text-sm font-medium text-neutral-900">
-                        {formatPrice(order.totalCents)}
+                        {formatPrice(order.totalCents)} CAD
                       </span>
                       <ChevronDown
                         className={cn(
@@ -240,21 +244,33 @@ export default function AdminOrdersPage() {
                         </div>
 
                         {/* Shipping */}
-                        <div className="mt-4 text-sm text-neutral-500">
+                        {order.shippingAddress && <div className="mt-4 [overflow-wrap:anywhere] text-sm text-neutral-600">
                           <span className="font-medium text-neutral-700">
                             {t('admin.orders.shipTo')}
                           </span>{' '}
                           {order.shippingAddress.firstName} {order.shippingAddress.lastName},{' '}
                           {order.shippingAddress.addressLine1},{' '}
+                          {order.shippingAddress.addressLine2 && <>{order.shippingAddress.addressLine2}, </>}
                           {order.shippingAddress.city},{' '}
                           {order.shippingAddress.province}{' '}
                           {order.shippingAddress.postalCode}
-                        </div>
+                        </div>}
+
+                        {order.transactionKey && <p className="mt-4 break-all text-sm">
+                          <span className="font-medium">{order.paymentProvider === 'paypal' ? 'PayPal' : 'Stripe'}</span>
+                          {' · '}<span className="select-all font-mono">{order.transactionKey}</span>
+                        </p>}
 
                         <p className="mt-4 text-sm">{t(`orders.paymentStatus.${order.paymentStatus}`)} · {t('orders.refundedAmount', { defaultValue: 'Refunded' })}: {formatPrice(order.refundedCents)}</p>
                         <TaxBreakdown lines={order.taxLines} />
                         <Shipment order={order} />
-                        {order.status === 'processing' && (
+                        <ShippingLabel key={order.id} order={order} busy={updating} setBusy={setUpdating}
+                          onUpdated={updated => {
+                            setCarrier('');
+                            setTrackingNumber('');
+                            setOrders(previous => previous.map(item => item.id === updated.id ? updated : item));
+                          }} />
+                        {!linked && order.status === 'processing' && order.paymentStatus !== 'refunded' && (
                           <fieldset className="mt-5 min-w-0 space-y-3">
                             <legend className="text-sm text-neutral-700">{t('shipment.instruction')}</legend>
                             <label className="block text-sm">{t('shipment.carrier')}
@@ -273,7 +289,7 @@ export default function AdminOrdersPage() {
                           </span>
                           <select
                             aria-label={t('admin.orders.updateStatus')}
-                            disabled={updating}
+                            disabled={updating || linked || order.paymentStatus === 'refunded'}
                             value={order.status}
                             onChange={(e) =>
                               updateOrderStatus(order.id, e.target.value)

@@ -20,6 +20,7 @@ const EnvSchema = z.object({
 
   CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:3000'),
 
+  SHIPPO_API_KEY: z.string().trim().transform(value => value || undefined).optional(),
   STRIPE_SECRET_KEY: z.string().min(1).optional(),
   STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
   WEB_PUSH_PUBLIC_KEY: z.string().trim().transform(value => value || undefined).optional(),
@@ -79,11 +80,22 @@ function loadEnv(): EnvConfig {
     }
   }
 
+  const livePayments = /^(sk|rk)_live_/.test(parsed.data.STRIPE_SECRET_KEY ?? '');
+  const shippingKey = parsed.data.SHIPPO_API_KEY;
+  if (shippingKey) {
+    const prefix = parsed.data.NODE_ENV === 'production' && livePayments ? 'shippo_live_' : 'shippo_test_';
+    if (!shippingKey.startsWith(prefix) || shippingKey === prefix) throw new Error('Invalid Shippo key for this environment.');
+  }
+
   const paypal = [parsed.data.PAYPAL_CLIENT_ID, parsed.data.PAYPAL_CLIENT_SECRET, parsed.data.PAYPAL_WEBHOOK_ID];
   if (paypal.some(Boolean) && !paypal.every(Boolean)) {
     // eslint-disable-next-line no-console
     console.error('PayPal requires CLIENT_ID, CLIENT_SECRET and WEBHOOK_ID together.');
     process.exit(1);
+  }
+
+  if (paypal.every(Boolean) && parsed.data.STRIPE_SECRET_KEY && (parsed.data.PAYPAL_ENVIRONMENT === 'live') !== livePayments) {
+    throw new Error('Stripe and PayPal must use the same payment mode.');
   }
 
   // Production environments must have Stripe credentials configured.

@@ -36,8 +36,8 @@ function payments() {
   const stripe = (service as unknown as { stripe: Stripe }).stripe;
   return { service, stripe };
 }
-async function signedEvent(service: PaymentsService, type: string, object: unknown, id = `evt_${crypto.randomUUID()}`) {
-  const payload = JSON.stringify({ id, object: 'event', type, data: { object } });
+async function signedEvent(service: PaymentsService, type: string, object: unknown, id = `evt_${crypto.randomUUID()}`, livemode = false) {
+  const payload = JSON.stringify({ id, livemode, object: 'event', type, data: { object } });
   const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: process.env.STRIPE_WEBHOOK_SECRET! });
   await service.handleWebhook(Buffer.from(payload), signature);
 }
@@ -46,7 +46,7 @@ async function boundOrder(userId?: string) {
   const order = await orders.createGuestOrder(body);
   return prisma.order.update({ where: { id: order.id }, data: { transactionKey: 'pi_bound', ...(userId ? { userId, guestEmail: null } : {}) }, include: { items: true } });
 }
-const success = (order: { id: string; totalCents: number }, overrides = {}) => ({ id: 'pi_bound', object: 'payment_intent', amount: order.totalCents, amount_received: order.totalCents, currency: 'cad', metadata: { orderId: order.id }, ...overrides });
+const success = (order: { id: string; totalCents: number }, overrides = {}) => ({ id: 'pi_bound', livemode: false, object: 'payment_intent', amount: order.totalCents, amount_received: order.totalCents, currency: 'cad', metadata: { orderId: order.id }, ...overrides });
 
 describe('Security regression invariants', () => {
   it('never accepts refresh tokens as bearer credentials', async () => {
@@ -199,13 +199,46 @@ describe('Order and payment transaction invariants', () => {
     expect((await prisma.coupon.findUniqueOrThrow({ where: { code: 'RESERVE' } })).currentUses).toBe(0);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('cancelled');
   });
+  for (const phase of ['create', 'retrieve'] as const) {
+    it.each([
+      { currency: 'usd' }, { amount: 1 }, { metadata: null }, { metadata: { orderId: 'other' } },
+      { id: 'pi_other' }, { client_secret: null }, { client_secret: 'pi_bound_secret_' }, { client_secret: 'pi_wrong_secret_token' }, { livemode: true }, { status: 'canceled' },
+    ])(`does not return a mismatched secret during ${phase} %j`, async (override) => {
+      const { body } = await guest();
+      const order = await orders.createGuestOrder(body);
+      const { service, stripe } = payments();
+      const transactionKey = phase === 'retrieve' ? 'pi_bound' : null;
+      await prisma.order.update({ where: { id: order.id }, data: { transactionKey } });
+      const intent = { ...success(order), livemode: false, client_secret: 'pi_bound_secret_test', status: 'requires_payment_method', ...override };
+      if (phase === 'create') jest.spyOn(stripe.paymentIntents, 'create').mockResolvedValue(intent as never);
+      else jest.spyOn(stripe.paymentIntents, 'retrieve').mockResolvedValue(intent as never);
+      await expect(service.createGuestPaymentIntent(order.id, body.email)).rejects.toThrow(/payment/i);
+      expect(await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ transactionKey, paymentStatus: 'pending' });
+    });
+  }
+  it('rejects a valid signature from the wrong Stripe mode before settling or claiming the event', async () => {
+    const order = await boundOrder();
+    const { service } = payments();
+    await expect(signedEvent(service, 'payment_intent.succeeded', success(order), 'evt_wrong_mode', true)).rejects.toThrow(/mode/i);
+    expect(await prisma.stripeWebhookEvent.count()).toBe(0);
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).paymentStatus).toBe('pending');
+  });
+  it.each([{ status: 'processing' }, { id: 'pi_other' }, { amount: 1 }, { livemode: true }, { metadata: {} }])('keeps the stock until cancellation is confirmed %j', async override => {
+    const order = await boundOrder();
+    const { service, stripe } = payments();
+    jest.spyOn(stripe.paymentIntents, 'retrieve').mockResolvedValue(success(order, { status: 'requires_payment_method' }) as never);
+    jest.spyOn(stripe.paymentIntents, 'cancel').mockResolvedValue(success(order, { status: 'canceled', ...override }) as never);
+    await expect(service.cancelPendingOrder(order.id)).rejects.toThrow(/payment/i);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: 'pending', stockReleasedAt: null });
+  });
   it('creates one intent under concurrent requests using a stable Stripe idempotency key', async () => {
     const { body } = await guest(); const order = await orders.createGuestOrder(body); const { service, stripe } = payments();
-    const intent = { id: 'pi_one', client_secret: 'secret', amount: order.totalCents, currency: 'cad', status: 'requires_payment_method' };
+    const intent = { id: 'pi_one', livemode: false, client_secret: 'pi_one_secret_test', metadata: { orderId: order.id }, amount: order.totalCents, currency: 'cad', status: 'requires_payment_method' };
     const create = jest.spyOn(stripe.paymentIntents, 'create').mockResolvedValue(intent as never);
     jest.spyOn(stripe.paymentIntents, 'retrieve').mockResolvedValue(intent as never);
     const result = await Promise.all([service.createGuestPaymentIntent(order.id, body.email), service.createGuestPaymentIntent(order.id, body.email)]);
     expect(result[0]).toEqual(result[1]); expect(create).toHaveBeenCalledTimes(1);
+    expect(create.mock.calls[0][0]).toMatchObject({ currency: 'cad', amount: order.totalCents, metadata: { orderId: order.id }, automatic_payment_methods: { enabled: true } });
     expect(create.mock.calls[0][1]).toEqual({ idempotencyKey: `order-payment-${order.id}` });
   });
   it.each([{ id: 'pi_unrelated' }, { amount: 1 }, { currency: 'usd' }, { amount_received: 1 }])('refuses mismatched successful payment %j', async (override) => {

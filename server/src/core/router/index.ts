@@ -19,6 +19,11 @@ import { adminContactRouter } from '../../features/contact/contact.admin.router'
 import { inventoryRouter } from '../../features/inventory/inventory.router';
 
 const router = Router();
+
+router.use(['/payments', '/orders'], (_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  next();
+});
 router.use('/commerce', commerceRouter);
 
 router.use('/auth', authRouter);

@@ -113,6 +113,13 @@ it.each(['/signin', '/signup', '/profile', '/checkout', '/admin/products/new', '
   expect(res.text).toContain('name="robots" content="noindex, follow"');
 });
 
+it.each(['/checkout', '/checkout/'])('protects the real return page %s after the HTML handler runs', async route => {
+  const page = await request(compressedApp).get(route + '?payment_intent_client_secret=synthetic-return').expect(200);
+  expect(page.headers['cache-control']).toContain('no-store');
+  expect(page.headers['referrer-policy']).toBe('no-referrer');
+  expect(page.text).not.toContain('synthetic-return');
+});
+
 it('keeps pagination canonical but strips tracking and excludes search/filter duplicates', async () => {
   const paginated = await request(app).get('/shop?page=2&utm_source=test').expect(200);
   expect(paginated.text).toContain(`rel="canonical" href="${origin}/shop?page=2"`);

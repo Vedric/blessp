@@ -181,6 +181,9 @@ model Order {
   paypalCaptureRequestedAt DateTime? @map("paypal_capture_requested_at")
   carrier         String?
   trackingNumber  String?  @map("tracking_number")
+  shippoId        String?   @unique @map("shippo_id")
+  shippoState     String?   @map("shippo_state")
+  shippoNextCheck DateTime? @map("shippo_next_check")
   shippingAddress Json?    @map("shipping_address")
   billingAddress  Json?    @map("billing_address")
   orderNumber     String?  @unique @map("order_number")
@@ -198,6 +201,7 @@ model Order {
   @@index([guestEmail])
   @@index([orderNumber])
   @@index([status, expiresAt])
+  @@index([shippoNextCheck])
   @@map("orders")
 }
 

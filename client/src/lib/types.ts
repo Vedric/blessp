@@ -97,6 +97,9 @@ export interface Order {
   status: 'pending' | 'paid' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
   carrier: string | null;
   trackingNumber: string | null;
+  paymentProvider: 'stripe' | 'paypal';
+  trackingUrl: string | null;
+  shippo?: { enabled: boolean; id: string | null; state: string | null };
   transactionKey: string | null;
   shippingAddress: ShippingAddress;
   items: OrderItem[];

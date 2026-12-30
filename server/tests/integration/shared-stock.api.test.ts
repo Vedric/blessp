@@ -195,7 +195,7 @@ it('keeps a refunded set out of stock until both inspected pieces are recorded',
   const transactionKey = 'pi_shared';
   await prisma.order.update({ where: { id }, data: { transactionKey } });
   for (const type of ['payment_intent.succeeded', 'charge.refunded']) {
-    const payload = JSON.stringify({ id: 'evt_' + type, type, data: { object: {
+    const payload = JSON.stringify({ id: 'evt_' + type, type, livemode: false, data: { object: {
       id: type === 'charge.refunded' ? 'ch_shared' : transactionKey, payment_intent: transactionKey,
       amount: totalCents, amount_received: totalCents, amount_refunded: type === 'charge.refunded' ? totalCents : 0,
       currency: 'cad', metadata: { orderId: id },

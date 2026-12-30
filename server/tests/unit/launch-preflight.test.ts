@@ -94,6 +94,12 @@ it('checks coherent staging and live configurations in isolation without leaking
   expect(run([], env).code).toBe(1);
   const live = { ...env, PAYPAL_ENVIRONMENT: 'live', STRIPE_SECRET_KEY: 'sk_live_local', VITE_STRIPE_PUBLISHABLE_KEY: 'pk_live_local' };
   expect(run([], live).code).toBe(0);
+  expect(run(['--staging'], { ...env, SHIPPO_API_KEY: 'shippo_test_synthetic' }).code).toBe(0);
+  expect(run([], { ...live, SHIPPO_API_KEY: 'shippo_live_synthetic' }).code).toBe(0);
+  const wrongMode = run([], { ...live, SHIPPO_API_KEY: 'shippo_test_private' });
+  expect(wrongMode.code).toBe(1);
+  expect(wrongMode.output).toContain('Shippo environment');
+  expect(wrongMode.output).not.toContain('shippo_test_private');
   expect(run([], { ...live, CORS_ALLOWED_ORIGINS: 'https://other-shop.ca' }).code).toBe(1);
   expect(run([], { ...live, WEB_PUSH_PUBLIC_KEY: webPush.generateVAPIDKeys().publicKey }).code).toBe(1);
 });

@@ -201,6 +201,9 @@ test('French guest tracking with long values remains readable after rotation and
   await expect(details).toContainText('TVQ (9,975 %)');
   await expect(details).toContainText('TPS (5 %)');
   await expect(details).toContainText('A'.repeat(64));
+  const link = details.getByRole('link', { name: 'Suivre mon colis' });
+  await expect(link).toHaveAttribute('href', 'https://www.canadapost-postescanada.ca/track-reperage/fr#/details/' + 'A'.repeat(64));
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   await expect(details).toContainText('$114.98 CAD');
   for (const [width, height, size] of [[320, 568, 100], [667, 320, 125], [768, 1024, 150], [320, 568, 125]]) {
     await page.setViewportSize({ width, height });

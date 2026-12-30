@@ -1,3 +1,6 @@
+import { Env } from '../../core/config/env';
+import { detachLabel, syncLabel } from './shippo';
+import { trackingLink } from './tracking';
 import { reserveItems, returnItems } from '../inventory/reservations';
 import { notifyOrderUpdate } from './order.notifications';
 import crypto from 'node:crypto';
@@ -156,12 +159,21 @@ export class OrdersService {
     };
   }
 
+  async shippingLabel(orderId: string, id: string, action: 'attach' | 'detach'): Promise<OrderResponse> {
+    if (action === 'attach') await syncLabel(orderId, id, true);
+    else await detachLabel(orderId, id);
+    const order = await this.ordersRepository.findById(orderId);
+    if (!order) throw new NotFoundError('Order', orderId);
+    return this.toOrderResponse(order, true);
+  }
+
   async updateOrderStatus(orderId: string, status: string, note?: string, shipment?: { carrier: string; trackingNumber: string }): Promise<OrderResponse> {
     if (['paid', 'refunded', 'pending'].includes(status)) throw new ValidationError('Payment states can only be changed by verified payment events.');
     const updated = await transaction(async (tx) => {
       await lockResource(tx, `order:${orderId}`);
       const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
       if (!order) throw new NotFoundError('Order', orderId);
+      if (order.shippoId) throw new ConflictError('Disconnect automatic tracking before updating the shipment manually.');
       if (!VALID_STATUS_TRANSITIONS[order.status]?.includes(status)) throw new ValidationError(`Cannot transition order from '${order.status}' to '${status}'.`);
       if (status === 'cancelled') {
         if (order.paymentStatus !== 'pending' || order.transactionKey) throw new ValidationError('Cancel the payment through the payments cancellation endpoint before releasing stock. Paid orders must be refunded.');
@@ -210,6 +222,9 @@ export class OrdersService {
     transactionKey: string | null;
     carrier?: string | null;
     trackingNumber?: string | null;
+    shippoId?: string | null;
+    shippoState?: string | null;
+    locale?: string;
     shippingAddress: unknown;
     billingAddress?: unknown;
     items: Array<{
@@ -226,6 +241,7 @@ export class OrdersService {
     createdAt: Date;
     updatedAt: Date;
   }, forAdmin = false): OrderResponse {
+    const visible = forAdmin || order.status === 'shipped' || order.status === 'delivered';
     return {
       id: order.id,
       orderNumber: order.orderNumber ?? null,
@@ -242,9 +258,13 @@ export class OrdersService {
       paymentProvider: order.paymentProvider ?? 'stripe',
       refundedCents: order.refundedCents ?? 0,
       expiresAt: order.expiresAt ?? null,
-      transactionKey: order.transactionKey,
-      carrier: order.carrier ?? null,
-      trackingNumber: order.trackingNumber ?? null,
+      transactionKey: forAdmin ? order.transactionKey : null,
+      carrier: visible ? order.carrier ?? null : null,
+      trackingNumber: visible ? order.trackingNumber ?? null : null,
+      trackingUrl: visible ? trackingLink(order.carrier, order.trackingNumber, order.locale) : null,
+      ...(forAdmin ? { shippo: {
+        enabled: !!Env.SHIPPO_API_KEY, id: order.shippoId ?? null, state: order.shippoState ?? null,
+      } } : {}),
       shippingAddress: order.shippingAddress as Record<string, unknown> | null,
       billingAddress: (order.billingAddress ?? null) as Record<string, unknown> | null,
       items: order.items.map((item): OrderItemResponse => ({

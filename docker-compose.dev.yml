@@ -46,6 +46,7 @@ services:
       JWT_ACCESS_EXPIRY: 15m
       JWT_REFRESH_EXPIRY: 7d
       CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+      SHIPPO_API_KEY: ${SHIPPO_API_KEY:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       CLIENT_URL: http://localhost:5173

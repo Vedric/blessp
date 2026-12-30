@@ -1,3 +1,4 @@
+import { pollShipment } from '../features/orders/shippo';
 import { revokeSessions } from './security/revoke-sessions';
 import { drainPushQueue, purgeExpiredDevices } from './push/push';
 import { encryptSecret } from './security/secrets';
@@ -53,6 +54,7 @@ export function startMaintenance(): () => Promise<void> {
       await payments.expireReservations();
       await purgeDeletedAccounts();
       await drainPushQueue();
+      await pollShipment();
       if (Date.now() >= nextPurge) {
         await purgeExpiredDevices();
         nextPurge = Date.now() + 3600000;

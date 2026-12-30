@@ -1,3 +1,4 @@
+import { trackingLink } from './tracking';
 import type { Order, Prisma } from '@prisma/client';
 import { Env } from '../../core/config/env';
 import { escapeHtml } from '../../core/email/html';
@@ -24,9 +25,11 @@ export async function notifyOrderUpdate(
   const total = new Intl.NumberFormat(french ? 'fr-CA' : 'en-CA', {
     style: 'currency', currency: 'CAD', currencyDisplay: 'code',
   }).format(order.refundedCents / 100);
+  const url = trackingLink(order.carrier, order.trackingNumber, order.locale);
+  const parcel = url ? '<p><a href="' + escapeHtml(url) + '">' + (french ? 'Suivre mon colis' : 'Track my parcel') + '</a></p>' : '';
   const tracking = order.carrier && order.trackingNumber
     ? '<p>' + escapeHtml(order.carrier) + ' · ' + escapeHtml(order.trackingNumber) + '</p>' : '';
-  const details = event === 'refund' ? '<p>' + (french ? 'Total remboursé' : 'Total refunded') + ' ' + total + '</p>' : tracking;
+  const details = event === 'refund' ? '<p>' + (french ? 'Total remboursé' : 'Total refunded') + ' ' + total + '</p>' : tracking + parcel;
   const link = new URL(order.userId ? '/profile/orders/' + order.id : '/order-status', Env.CLIENT_URL);
   const html = '<h1>' + subject + '</h1><p>BLE$$ P #' + escapeHtml(reference) + '</p>' + details
     + '<p><a href="' + escapeHtml(link.href) + '">' + (french ? 'Voir ma commande' : 'View my order') + '</a></p>';

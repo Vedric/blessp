@@ -50,6 +50,9 @@ if (!staticOnly) {
   const origins = (env.CORS_ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim());
   if (!origins.includes(env.CLIENT_URL?.replace(/\/$/, '')) || origins.some(origin => !realUrl(origin) || origin.endsWith('/'))) reject('CORS must include the exact HTTPS storefront origin.');
   const mode = staging ? 'test' : 'live';
+  const shippingKey = env.SHIPPO_API_KEY?.trim();
+  const shippingPrefix = `shippo_${mode}_`;
+  if (shippingKey && (!shippingKey.startsWith(shippingPrefix) || shippingKey === shippingPrefix)) reject('Shippo environment does not match the release environment.');
   const paypal = ['PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_WEBHOOK_ID'];
   for (const name of paypal) if (!env[name]?.trim()) reject(`PayPal value missing: ${name}.`);
   if ((env.PAYPAL_ENVIRONMENT || 'sandbox') !== (staging ? 'sandbox' : 'live')) reject('PayPal environment does not match the release environment.');

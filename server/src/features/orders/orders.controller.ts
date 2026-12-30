@@ -7,6 +7,7 @@ import {
   OrderQuerySchema,
   UpdateOrderStatusSchema,
   OrderParamsSchema,
+  ShippingLabelSchema,
 } from './orders.schema';
 import { sendSuccess, sendCreated, sendPaginated } from '../../core/types/response';
 
@@ -100,6 +101,17 @@ export class OrdersController {
       );
 
       sendSuccess(res, req, timeline);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  shippingLabel = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = OrderParamsSchema.parse(req.params);
+      const label = ShippingLabelSchema.parse(req.body);
+      const order = await this.ordersService.shippingLabel(id, label.id, label.action);
+      sendSuccess(res, req, order);
     } catch (error) {
       next(error);
     }
