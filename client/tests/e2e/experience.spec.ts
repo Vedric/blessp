@@ -75,14 +75,46 @@ test('hero playback stops on mobile resize and restarts when desktop returns', a
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
 });
 
-test('unavailable hero formats retain the cover and shopping navigation without a broken playback control', async ({ page }) => {
-  let mediaRequests = 0;
-  await page.route('**/video/*', route => {
-    mediaRequests++;
-    return route.fulfill({ status: 404, body: '' });
+test('a blocked autoplay allows manual playback without hiding the cover too early', async ({ page }) => {
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    let manual = false;
+    document.addEventListener('click', event => {
+      if (event.isTrusted && event.target instanceof Element && event.target.closest('.campaign-hero button')) manual = true;
+    }, true);
+    HTMLMediaElement.prototype.play = function () {
+      if (this.closest('.campaign-hero') && !manual) {
+        return Promise.reject(new DOMException('Autoplay blocked', 'NotAllowedError'));
+      }
+      return play.call(this);
+    };
   });
   await page.goto('/');
-  await expect.poll(() => mediaRequests).toBeGreaterThan(0);
+  const video = page.locator('video');
+  const start = page.getByRole('button', { name: 'Play background video' });
+  await expect(start).toBeVisible();
+  await expect(video).toHaveCSS('opacity', '0');
+  await start.click();
+  await expect(page.getByRole('button', { name: 'Pause background video' })).toBeVisible();
+  await expect(video).toHaveCSS('opacity', '1');
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0);
+});
+
+test('unavailable hero formats retain the cover and shopping navigation without a broken playback control', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const requested = page.waitForRequest('**/video/*');
+  await page.route('**/video/*', async route => {
+    await held;
+    return route.fulfill({ status: 404, body: '' });
+  });
+  try {
+    await page.goto('/');
+    await requested;
+    await expect(page.locator('video')).toHaveJSProperty('networkState', 2);
+    await expect(page.getByRole('button', { name: /^(Pause|Play) background video$/ })).toHaveCount(0);
+  } finally { release(); }
+  await expect(page.locator('video')).toHaveJSProperty('networkState', 3);
   await expect(page.getByRole('button', { name: /^(Pause|Play) background video$/ })).toHaveCount(0);
   const cover = page.locator('.campaign-hero > img');
   await expect(cover).toBeVisible();

@@ -16,6 +16,39 @@ for (const locale of ['fr', 'en'] as const) {
   });
 }
 
+for (const locale of ['fr', 'en'] as const) {
+  test(`order quantities and CAD amounts stay together on a narrow receipt (${locale})`, async ({ page }) => {
+    const payload = orderConfirmationPayload({
+      locale, orderId: 'mixed-cart', customerEmail: 'preview@example.invalid', customerName: 'Camille',
+      items: [
+        { name: 'Classic Black Hoodie', quantity: 1, unitPriceCents: 7900 },
+        { name: 'Black Hoodie & Pants Set', quantity: 100, unitPriceCents: 11900 },
+      ],
+      subtotalCents: 1197900, discountCents: 119790, couponCode: 'BIENVENUE12345', shippingCents: 995,
+      taxLines: [{ code: 'GST', rateMilliPercent: 5000, amountCents: 53955 }], totalCents: 1133060,
+      shippingAddress: { city: 'Montréal', province: 'QC', country: 'CA' },
+    });
+    await page.setContent(payload.html);
+    for (const width of [320, 375, 600]) {
+      await page.setViewportSize({ width, height: 740 });
+      const result = await page.evaluate(() => {
+        const cells = [...document.querySelectorAll('th, td')].filter(cell =>
+          !cell.querySelector('table') && (cell.tagName === 'TH' || /CAD|^100$/.test(cell.textContent!.trim())));
+        const broken = cells.filter(cell => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          const lines = [...range.getClientRects()].filter(rect => rect.width > 1 && rect.height > 1);
+          const bounds = cell.getBoundingClientRect();
+          return lines.length !== 1 || lines[0].left < bounds.left - 1 || lines[0].right > bounds.right + 1;
+        });
+        return { count: cells.length, broken: broken.map(cell => cell.textContent!.trim()),
+          overflow: document.documentElement.scrollWidth - innerWidth };
+      });
+      expect(result).toEqual({ count: 11, broken: [], overflow: 0 });
+    }
+  });
+}
+
 const { verificationEmailPayload, passwordResetEmailPayload, welcomeEmailPayload, emailChangedPayload } = require('../../../server/dist/features/auth/auth.emails');
 for (const locale of ['fr', 'en'] as const) {
   for (const kind of ['verification', 'reset', 'welcome', 'email-change'] as const) {
