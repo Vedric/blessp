@@ -25,9 +25,9 @@ export default function HomePage() {
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   const reducedMotion = useReducedMotion();
   const [playHero, setPlayHero] = useState(false);
-  const [heroPlaying, setHeroPlaying] = useState(false);
-  const [heroUnavailable, setHeroUnavailable] = useState(false);
-  const [heroReady, setHeroReady] = useState(false);
+  const [playback, setPlayback] = useState<'idle' | 'blocked' | 'playing' | 'paused'>('idle');
+  const heroPlaying = playback === 'playing';
+  const heroReady = heroPlaying || playback === 'paused';
   const [useOriginalCover, setUseOriginalCover] = useState(false);
   const heroVideo = useRef<HTMLVideoElement>(null);
 
@@ -49,13 +49,13 @@ export default function HomePage() {
     const video = heroVideo.current;
     if (!video) return;
     let active = true;
-    setHeroUnavailable(false);
-    setHeroReady(false);
-    // A dynamically inserted <source> is not reliably reselected by browsers.
-    // Loading explicitly also releases the old media when mobile mode removes it.
+    setPlayback('idle');
     video.load();
-    if (playHero) void video.play().catch(() => { if (active) setHeroPlaying(false); });
-    else video.pause();
+    if (playHero) {
+      void video.play().catch(error => {
+        if (active && error.name === 'NotAllowedError') setPlayback('blocked');
+      });
+    }
     return () => { active = false; };
   }, [playHero]);
 
@@ -74,15 +74,14 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#fcfbf8] [overflow-wrap:anywhere]">
       <section className="campaign-hero">
         <img src={useOriginalCover ? '/img/blessp_story.jpeg' : '/img/blessp_story-cover.webp'} alt="" aria-hidden="true" width={2048} height={1574} fetchPriority="high" decoding="async" onError={() => setUseOriginalCover(true)} className="absolute inset-0 h-full w-full object-cover" />
-        <video ref={heroVideo} autoPlay={playHero} onPlay={() => setHeroPlaying(true)} onPlaying={() => setHeroReady(true)} onPause={() => setHeroPlaying(false)} preload="none" aria-hidden="true" muted loop playsInline style={{ opacity: heroReady ? 1 : 0 }} className="absolute inset-0 h-full w-full object-cover">
+        <video ref={heroVideo} preload="none" aria-hidden="true" muted loop playsInline
+          onPlaying={() => setPlayback('playing')}
+          onPause={() => setPlayback(state => state === 'playing' ? 'paused' : state)}
+          onError={event => { if (event.target === event.currentTarget) setPlayback('idle'); }}
+          style={{ opacity: heroReady ? 1 : 0 }} className="absolute inset-0 h-full w-full object-cover">
           {playHero && <>
             <source src="/video/blessp_video.webm" type="video/webm" />
-            <source src="/video/blessp_video.mp4" type="video/mp4" onError={() => {
-              heroVideo.current?.pause();
-              setHeroPlaying(false);
-              setHeroReady(false);
-              setHeroUnavailable(true);
-            }} />
+            <source src="/video/blessp_video.mp4" type="video/mp4" />
           </>}
         </video>
         <div className="campaign-shade absolute inset-0" />
@@ -101,9 +100,13 @@ export default function HomePage() {
           </div>
           <div className="flex items-end justify-between gap-4 border-t border-white/30 pt-5">
             <p className="max-w-[70%] text-[10px] uppercase leading-relaxed tracking-[0.2em] text-white">{t('home.editorial.footer')}</p>
-            {playHero && !heroUnavailable && <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/70 bg-black/40 text-white hover:bg-black/70" aria-label={heroPlaying ? t('home.pauseVideo') : t('home.playVideo')} onClick={() => {
+            {playHero && playback !== 'idle' && <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/70 bg-black/40 text-white hover:bg-black/70" aria-label={heroPlaying ? t('home.pauseVideo') : t('home.playVideo')} onClick={() => {
               const video = heroVideo.current; if (!video) return;
-              if (video.paused) void video.play().catch(() => setHeroPlaying(false)); else video.pause();
+              if (!video.paused) return video.pause();
+              if (playback === 'blocked') setPlayback('idle');
+              void video.play().catch(error => {
+                if (error.name === 'NotAllowedError') setPlayback('blocked');
+              });
             }}>{heroPlaying ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}</button>}
           </div>
         </div>

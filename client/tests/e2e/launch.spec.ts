@@ -216,7 +216,10 @@ test('French guest tracking with long values remains readable after rotation and
 test('an unavailable currency conversion shows CAD prices instead of an invented rate', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('preferred_currency', 'EUR'));
   await page.route('**/currencies/rates', route => route.fulfill({ status: 503, json: {} }));
-  await page.goto('/shop');
+  const rates = page.waitForResponse('**/currencies/rates');
+  // Keep the seeded hoodie on the first page even when other tests create newer products.
+  await page.goto('/shop?category=hoodies&minPrice=8999&maxPrice=8999');
+  expect((await rates).status()).toBe(503);
   const cards = page.locator('main').getByRole('link', { name: /Classic Black Hoodie/ });
   await expect(cards.first()).toContainText('$89.99 CAD');
   await expect(page.locator('main')).not.toContainText('€');

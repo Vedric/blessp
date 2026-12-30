@@ -49,10 +49,10 @@ export function orderConfirmationPayload(data: OrderConfirmationData): EmailPayl
           <td style="padding:12px 0;border-bottom:1px solid #f5f5f5;font-size:14px;color:#171717;">
             ${escapeHtml(item.name)}${variantLabel}
           </td>
-          <td style="padding:12px 0;border-bottom:1px solid #f5f5f5;font-size:14px;color:#171717;text-align:center;">
+          <td style="padding:12px 0;border-bottom:1px solid #f5f5f5;font-size:14px;color:#171717;text-align:center;white-space:nowrap;">
             ${item.quantity}
           </td>
-          <td style="padding:12px 0;border-bottom:1px solid #f5f5f5;font-size:14px;color:#171717;text-align:right;">
+          <td style="padding:12px 0;border-bottom:1px solid #f5f5f5;font-size:14px;color:#171717;text-align:right;white-space:nowrap;">
             ${formatCents(item.unitPriceCents * item.quantity)}
           </td>
         </tr>`;
@@ -62,7 +62,7 @@ export function orderConfirmationPayload(data: OrderConfirmationData): EmailPayl
   const taxRows = (data.taxLines ?? []).map(line => {
     const label = locale === 'fr' ? { GST: 'TPS', QST: 'TVQ', PST: 'TVP', RST: 'TVD', HST: 'TVH' }[line.code] : line.code;
     const rate = (line.rateMilliPercent / 1000).toLocaleString(locale === 'fr' ? 'fr-CA' : 'en-CA');
-    return '<tr><td colspan="2">' + escapeHtml(label) + ' (' + rate + ' %)</td><td style="text-align:right">' + formatCents(line.amountCents) + '</td></tr>';
+    return '<tr><td colspan="2">' + escapeHtml(label) + ' (' + rate + ' %)</td><td style="text-align:right;white-space:nowrap">' + formatCents(line.amountCents) + '</td></tr>';
   }).join('');
   const discountRow = data.discountCents > 0
     ? `
@@ -70,7 +70,7 @@ export function orderConfirmationPayload(data: OrderConfirmationData): EmailPayl
         <td colspan="2" style="padding:8px 0;font-size:14px;color:#15803d;">
           ${copy.discount}${data.couponCode ? ` (${escapeHtml(data.couponCode)})` : ''}
         </td>
-        <td style="padding:8px 0;font-size:14px;color:#15803d;text-align:right;">
+        <td style="padding:8px 0;font-size:14px;color:#15803d;text-align:right;white-space:nowrap;">
           -${formatCents(data.discountCents)}
         </td>
       </tr>`
@@ -141,15 +141,15 @@ export function orderConfirmationPayload(data: OrderConfirmationData): EmailPayl
           <!-- Items Table -->
           <tr>
             <td style="padding:0 24px;">
-              <table width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;">
+              <table width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                  <th style="width:55%;padding:0 0 12px;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#737373;text-align:left;border-bottom:1px solid #e5e5e5;">
+                  <th style="padding:0 0 12px;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#737373;text-align:left;border-bottom:1px solid #e5e5e5;">
                     ${copy.item}
                   </th>
-                  <th style="width:10%;padding:0 0 12px;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#737373;text-align:center;border-bottom:1px solid #e5e5e5;">
+                  <th style="padding:0 6px 12px;white-space:nowrap;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#737373;text-align:center;border-bottom:1px solid #e5e5e5;">
                     ${copy.qty}
                   </th>
-                  <th style="width:35%;padding:0 0 12px;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#737373;text-align:right;border-bottom:1px solid #e5e5e5;">
+                  <th style="padding:0 0 12px;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#737373;text-align:right;white-space:nowrap;border-bottom:1px solid #e5e5e5;">
                     ${copy.price}
                   </th>
                 </tr>
@@ -166,18 +166,18 @@ export function orderConfirmationPayload(data: OrderConfirmationData): EmailPayl
                   <td colspan="2" style="padding:8px 0;font-size:14px;color:#737373;">
                     ${copy.subtotal}
                   </td>
-                  <td style="padding:8px 0;font-size:14px;color:#171717;text-align:right;">
+                  <td style="padding:8px 0;font-size:14px;color:#171717;text-align:right;white-space:nowrap;">
                     ${formatCents(data.subtotalCents)}
                   </td>
                 </tr>
                 ${discountRow}
-                <tr><td colspan="2">${copy.shipping}</td><td style="text-align:right">${formatCents(data.shippingCents ?? 0)}</td></tr>
+                <tr><td colspan="2">${copy.shipping}</td><td style="text-align:right;white-space:nowrap">${formatCents(data.shippingCents ?? 0)}</td></tr>
                 ${taxRows}
                 <tr>
                   <td colspan="2" style="padding:12px 0 0;font-size:16px;font-weight:600;color:#171717;border-top:1px solid #e5e5e5;">
                     Total
                   </td>
-                  <td style="padding:12px 0 0;font-size:16px;font-weight:600;color:#171717;text-align:right;border-top:1px solid #e5e5e5;">
+                  <td style="padding:12px 0 0;font-size:16px;font-weight:600;color:#171717;text-align:right;white-space:nowrap;border-top:1px solid #e5e5e5;">
                     ${formatCents(data.totalCents)}
                   </td>
                 </tr>
