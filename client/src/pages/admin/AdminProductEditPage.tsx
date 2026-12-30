@@ -49,6 +49,7 @@ export default function AdminProductEditPage() {
   const originalStocks = useRef<Record<string, number>>({});
   const savedProductId = useRef<string | undefined>(id);
   const saving = useRef(false);
+  const [shared, setShared] = useState(new Set<string>());
   const [stocks, setStocks] = useState<Record<string, number>>({});
   const [imageInput, setImageInput] = useState('');
   const [priceDisplay, setPriceDisplay] = useState('');
@@ -61,7 +62,7 @@ export default function AdminProductEditPage() {
     const controller = new AbortController();
     savedProductId.current = isNew ? undefined : id;
     originalStocks.current = {};
-    setStocks({}); setIsLoading(!isNew); setError('');
+    setStocks({}); setShared(new Set()); setIsLoading(!isNew); setError('');
     if (isNew) { setForm(emptyForm); setPriceDisplay(''); return; }
     const fetchProduct = async () => {
       try {
@@ -80,9 +81,10 @@ export default function AdminProductEditPage() {
           isActive: data.isActive,
         });
         setPriceDisplay((data.price / 100).toFixed(2));
-        const variants = await api.get<Array<{ size: string; color: string; stock: number }>>(`/admin/products/${id}/variants`, { signal: controller.signal });
+        const variants = await api.get<Array<{ size: string; color: string; stock: number; shared?: boolean }>>(`/admin/products/${id}/variants`, { signal: controller.signal });
         if (controller.signal.aborted) return;
         originalStocks.current = Object.fromEntries(variants.map((v) => [JSON.stringify([v.size, v.color]), v.stock]));
+        setShared(new Set(variants.filter(v => v.shared).map(v => JSON.stringify([v.size, v.color]))));
         setStocks(originalStocks.current);
       } catch {
         if (!controller.signal.aborted) navigate('/admin/products');
@@ -135,17 +137,19 @@ export default function AdminProductEditPage() {
     saving.current = true;
     setError('');
     setIsSaving(true);
+    let savingStocks = false;
     try {
       const payload = { ...form, picture: form.picture || (savedProductId.current ? null : undefined) };
       const product = savedProductId.current ? await api.patch<Product>(`/admin/products/${savedProductId.current}`, payload) : await api.post<Product>('/admin/products', payload);
       savedProductId.current = product.id;
       const variants = (form.sizes.length ? form.sizes : ['']).flatMap((size) => (form.colors.length ? form.colors : ['']).map((color) => ({ size, color, stock: stocks[JSON.stringify([size, color])] ?? 0, expectedStock: originalStocks.current[JSON.stringify([size, color])] })));
+      savingStocks = true;
       const changed = variants.filter(variant => variant.expectedStock === undefined || variant.stock !== variant.expectedStock);
       if (changed.length) await api.put(`/admin/products/${product.id}/variants`, { variants: changed });
       navigate('/admin/products');
     } catch (err: unknown) {
       const apiErr = err as { message?: string; code?: string };
-      setError(apiErr.code === 'CONFLICT' ? t('inventory.editorConflict') : apiErr.message || t('admin.productEdit.failedSave'));
+      setError(apiErr.code === 'CONFLICT' ? t(savingStocks ? 'inventory.editorConflict' : 'inventory.detach') : apiErr.message || t('admin.productEdit.failedSave'));
     } finally {
       saving.current = false;
       setIsSaving(false);
@@ -203,7 +207,11 @@ export default function AdminProductEditPage() {
             )}
 
             <fieldset className="border p-4"><legend>{t('admin.productEdit.stock', { defaultValue: 'Available stock by variant' })}</legend>
-              {(form.sizes.length ? form.sizes : ['']).flatMap((size) => (form.colors.length ? form.colors : ['']).map((color) => { const key = JSON.stringify([size, color]); return <label key={key} className="mt-3 flex items-center justify-between gap-4"><span>{size || t('common.notAvailable')} / {color || t('common.notAvailable')}</span><input aria-label={`Stock ${size} ${color}`} type="number" min="0" max="1000000" step="1" required className="w-24 border p-2" value={stocks[key] ?? 0} onChange={(e) => setStocks((prev) => ({ ...prev, [key]: Number(e.target.value) }))} /></label>; }))}
+              {(form.sizes.length ? form.sizes : ['']).flatMap((size) => (form.colors.length ? form.colors : ['']).map((color) => { const key = JSON.stringify([size, color]);
+                if (shared.has(key)) return <p className="mt-3 flex flex-wrap justify-between gap-2 text-sm" key={key}>
+                  {size} / {color} <Link className="underline" to="/admin/inventory">{t('inventory.shared')} · {stocks[key]}</Link>
+                </p>;
+                return <label key={key} className="mt-3 flex items-center justify-between gap-4"><span>{size || t('common.notAvailable')} / {color || t('common.notAvailable')}</span><input aria-label={`Stock ${size} ${color}`} type="number" min="0" max="1000000" step="1" required className="w-24 border p-2" value={stocks[key] ?? 0} onChange={(e) => setStocks((prev) => ({ ...prev, [key]: Number(e.target.value) }))} /></label>; }))}
             </fieldset>
             {/* Name */}
             <div>

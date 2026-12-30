@@ -23,6 +23,7 @@ export default function AdminProductsPage() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [deleteModal, setDeleteModal] = useState<Product | null>(null);
+  const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -64,13 +65,14 @@ export default function AdminProductsPage() {
 
   const handleDelete = async () => {
     if (!deleteModal) return;
+    setDeleteError('');
     setIsDeleting(true);
     try {
       await api.delete(`/admin/products/${deleteModal.id}`);
       setProducts((prev) => prev.filter((p) => p.id !== deleteModal.id));
       setDeleteModal(null);
-    } catch {
-      // Silently handle
+    } catch (error) {
+      setDeleteError(t((error as { code?: string }).code === 'CONFLICT' ? 'inventory.detach' : 'inventory.deleteFailed'));
     } finally {
       setIsDeleting(false);
     }
@@ -136,6 +138,7 @@ export default function AdminProductsPage() {
                   <p className="mt-2 text-sm text-neutral-500">
                     {t('admin.products.deleteConfirm', { name: deleteModal.name })}
                   </p>
+                  {deleteError && <p role="alert" className="mt-3 text-sm text-red-800">{deleteError}</p>}
                   <div className="mt-6 flex gap-3">
                     <button
                       onClick={() => setDeleteModal(null)}
@@ -236,7 +239,7 @@ export default function AdminProductsPage() {
                     </Link>
                     <button
                       aria-label={`${t('common.delete')} ${product.name}`}
-                      onClick={() => setDeleteModal(product)}
+                      onClick={() => { setDeleteError(''); setDeleteModal(product); }}
                       className="p-2 text-neutral-500 transition-colors hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />

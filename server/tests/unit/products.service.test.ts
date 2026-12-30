@@ -14,6 +14,7 @@ describe('ProductsService', () => {
 
     productsRepository = {
       findAll: jest.fn(),
+      lowStockProducts: jest.fn(),
       findById: jest.fn(),
       findFeatured: jest.fn(),
       findFilters: jest.fn(),
@@ -433,7 +434,7 @@ describe('ProductsService', () => {
     it('sets hasLowStock to true when a variant has stock between 1 and 5', async () => {
       const product = makeProductFixture({
         id: 'prod_low',
-        variants: [{ stock: 3 }, { stock: 50 }],
+        availability: [{ stock: 3 }, { stock: 50 }],
       } as any);
 
       productsRepository.findById.mockResolvedValueOnce(product);
@@ -446,7 +447,7 @@ describe('ProductsService', () => {
     it('sets hasLowStock to false when all variants have stock above 5', async () => {
       const product = makeProductFixture({
         id: 'prod_high',
-        variants: [{ stock: 10 }, { stock: 50 }],
+        availability: [{ stock: 10 }, { stock: 50 }],
       } as any);
 
       productsRepository.findById.mockResolvedValueOnce(product);
@@ -460,7 +461,7 @@ describe('ProductsService', () => {
       // Zero stock does not count as "low stock" since it is fully depleted
       const product = makeProductFixture({
         id: 'prod_zero',
-        variants: [{ stock: 0 }],
+        availability: [{ stock: 0 }],
       } as any);
 
       productsRepository.findById.mockResolvedValueOnce(product);
@@ -493,17 +494,19 @@ describe('ProductsService', () => {
       service = new ProductsService(productsRepository, undefined as any, cacheService);
     });
 
-    it('returns cached data without querying the repository', async () => {
+    it('refreshes stock flags on cache hits without reloading the catalogue', async () => {
       const cachedResponse = {
-        data: [{ id: 'prod_cached', name: 'Cached Tee' }],
+        data: [{ id: 'prod_cached', name: 'Cached Tee', hasLowStock: false }],
         pagination: { page: 1, perPage: 20, totalItems: 1, totalPages: 1 },
       };
 
       cacheService.get.mockResolvedValueOnce(cachedResponse);
+      productsRepository.lowStockProducts.mockResolvedValueOnce(new Set(['prod_cached']));
 
       const result = await service.listProducts({ page: 1, perPage: 20 });
 
-      expect(result).toEqual(cachedResponse);
+      expect(result).toEqual({ ...cachedResponse, data: [{ ...cachedResponse.data[0], hasLowStock: true }] });
+      expect(productsRepository.lowStockProducts).toHaveBeenCalledWith(['prod_cached']);
       expect(productsRepository.findAll).not.toHaveBeenCalled();
     });
 

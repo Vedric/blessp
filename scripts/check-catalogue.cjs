@@ -48,6 +48,12 @@ function priceCents(value) {
 
 const normalize = value => value.normalize('NFKC').trim().toLocaleLowerCase('fr-CA');
 
+const setPieces = {
+  'Black Hoodie & Pants Set': ['Classic Black Hoodie', 'Black Pants'],
+  'Blue Hoodie & Pants Set': ['Ocean Blue Hoodie', 'Essential Blue Pants'],
+  'Pink Hoodie & Pants Set': ['Rose Pink Hoodie', 'Rose Pink Pants'],
+};
+
 function validateCatalogue(input) {
   const errors = [];
   const reject = (record, column, message) => errors.push({ record, column, message });
@@ -65,12 +71,15 @@ function validateCatalogue(input) {
   const names = [...new Set(parseCsv(fs.readFileSync(TEMPLATE, 'utf8')).slice(1).map(row => row[0]))];
   const known = new Set(names), seenProducts = new Set(), seenVariants = new Set();
   const prices = new Map(), productCounts = new Map(), dimensions = new Map();
-  const selected = [];
+  const selected = [], internalParts = [], shared = [];
+  const physical = new Map(), used = new Set();
+  const partKey = (name, row) => JSON.stringify([name, row.color, row.size]);
   records.slice(1).forEach((raw, index) => {
     const record = index + 2;
     if (raw.length !== HEADERS.length) { reject(record, null, 'Huit cellules requises.'); return; }
     const [name, color, size, decision, price, stock, stockPolicy, notes] = raw.map(value => value.trim());
-    if (!known.has(name)) reject(record, HEADERS[0], 'Fiche inconnue : conserver le nom de référence du modèle.');
+    const internal = name === 'Black Pants';
+    if (!internal && !known.has(name)) reject(record, HEADERS[0], 'Fiche inconnue : conserver le nom de référence du modèle.');
     else seenProducts.add(name);
     for (const [value, max, column] of [[color, 50, HEADERS[1]], [size, 20, HEADERS[2]]]) {
       if (!value || value.length > max || /[\x00-\x1f\x7f]/.test(value)) reject(record, column, `Valeur requise, au plus ${max} caractères, sans caractères de contrôle.`);
@@ -80,6 +89,14 @@ function validateCatalogue(input) {
     if (seenVariants.has(key)) reject(record, null, 'Variante dupliquée (produit, couleur, taille).');
     seenVariants.add(key);
     const sell = normalize(decision);
+    if (internal) {
+      if (sell !== 'interne' || price || stockPolicy) reject(record, HEADERS[3], 'Pantalon noir interne uniquement, sans prix ni règle de stock.');
+      if (!/^\d{1,7}$/.test(stock) || Number(stock) > 1000000) reject(record, HEADERS[5], 'Compte les pantalons noirs de cette taille pour le stock partagé.');
+      const part = { referenceName: name, color, size, physicalQuantity: Number(stock) };
+      internalParts.push(part);
+      physical.set(partKey(name, part), part);
+      return;
+    }
     if (!['oui', 'non'].includes(sell)) {
       reject(record, HEADERS[3], 'Confirmer explicitement oui ou non.');
       return;
@@ -92,21 +109,39 @@ function validateCatalogue(input) {
     if (cents === null) reject(record, HEADERS[4], 'Prix CAD positif requis, sans symbole ni séparateur de milliers, au plus deux décimales (maximum 21474836,47).');
     else if (prices.has(name) && prices.get(name) !== cents) reject(record, HEADERS[4], 'Un même produit doit avoir le même prix pour toutes ses variantes.');
     else prices.set(name, cents);
-    const quantity = /^\d{1,7}$/.test(stock) && Number(stock) <= 1000000 ? Number(stock) : null;
-    if (quantity === null) reject(record, HEADERS[5], 'Quantité entière requise entre 0 et 1000000 ; une cellule vide ne vaut pas zéro.');
     const policy = normalize(stockPolicy).normalize('NFD').replace(/\p{M}/gu, '');
+    const isShared = name.endsWith(' Set') && policy === 'partage';
     if (name.endsWith(' Set')) {
-      if (policy === 'partage') reject(record, HEADERS[6], 'Stock partagé non pris en charge : exclure cet ensemble ou implémenter la déduction de ses composants avant vente.');
-      else if (policy !== 'separe') reject(record, HEADERS[6], 'Confirmer separe ou partage pour cet ensemble.');
+      if (!isShared && policy !== 'separe') reject(record, HEADERS[6], 'Confirmer separe ou partage pour cet ensemble.');
+      if (isShared && stock) reject(record, HEADERS[5], 'Un ensemble en stock partagé ne possède aucun stock propre. Laisser sa quantité vide.');
     } else if (policy) reject(record, HEADERS[6], 'Cette colonne concerne uniquement les ensembles.');
+    const quantity = isShared ? 0 : /^\d{1,7}$/.test(stock) && Number(stock) <= 1000000 ? Number(stock) : null;
+    if (quantity === null) reject(record, HEADERS[5], 'Quantité entière requise entre 0 et 1000000. Une cellule vide ne vaut pas zéro.');
     const count = (productCounts.get(name) || 0) + 1;
     productCounts.set(name, count);
     if (count > 200) reject(record, null, 'Maximum 200 variantes vendues par produit.');
     const dims = dimensions.get(name) || { colors: new Set(), sizes: new Set() };
     dims.colors.add(normalize(color)); dims.sizes.add(normalize(size)); dimensions.set(name, dims);
     if (dims.colors.size > 30 || dims.sizes.size > 20) reject(record, null, 'Maximum 30 couleurs et 20 tailles par produit.');
-    selected.push({ referenceName: name, color, size, priceCents: cents, physicalQuantity: quantity, stockPolicy: policy || null });
+    const row = { referenceName: name, color, size, priceCents: cents, physicalQuantity: quantity, stockPolicy: policy || null };
+    selected.push(row);
+    if (isShared) shared.push({ record, row });
+    else physical.set(partKey(name, row), row);
   });
+  for (const { record, row } of shared) {
+    row.components = setPieces[row.referenceName] || [];
+    if (!row.components.length) reject(record, HEADERS[0], 'Composition inconnue.');
+    const parts = row.components.map(name => {
+      const key = partKey(name, row);
+      used.add(key);
+      if (!physical.has(key)) reject(record, HEADERS[6], 'Pièce manquante pour le stock partagé. Vérifier la taille et la couleur de ' + name + '.');
+      return physical.get(key);
+    });
+    if (parts.every(Boolean)) row.available = Math.min(...parts.map(p => p.physicalQuantity));
+  }
+  for (const part of internalParts) {
+    if (!used.has(partKey(part.referenceName, part))) reject(null, HEADERS[3], 'Pantalon interne sans ensemble partagé de même taille et couleur.');
+  }
   for (const name of names) if (!seenProducts.has(name)) reject(null, HEADERS[0], `Décision manquante pour ${name} : conserver au moins une ligne, même si le produit est exclu.`);
   if (!selected.length) reject(null, HEADERS[3], 'Aucune variante sélectionnée pour la vente.');
   return {
@@ -114,7 +149,8 @@ function validateCatalogue(input) {
     ...(errors.length ? {} : {
       status: 'preparation_only', currency: 'CAD',
       productCount: productCounts.size, variantCount: selected.length,
-      totalPhysicalQuantity: selected.reduce((total, variant) => total + variant.physicalQuantity, 0),
+      internalParts,
+      totalPhysicalQuantity: [...selected, ...internalParts].reduce((total, variant) => total + variant.physicalQuantity, 0),
       variants: selected,
     }),
   };

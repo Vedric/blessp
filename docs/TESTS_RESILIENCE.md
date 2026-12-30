@@ -18,6 +18,7 @@ Les chemins des tests serveur ci-dessous sont relatifs à `server/tests/`, ceux 
 | Commande invitée/membre, paiement, refus, retour fournisseur et preuve serveur | `integration/paypal.api.test.ts`, `integration/security-commerce.api.test.ts`, `providers.spec.ts`, `remediation.spec.ts` | Stripe/PayPal, 3DS, cartes et portefeuilles réellement disponibles |
 | Réponse perdue après création de commande ou paiement PayPal, reprise puis annulation | `providers.spec.ts` | Réponses des fournisseurs simulées ; application et base réelles |
 | Stock insuffisant, achats simultanés, rejeux, coupons concurrents, paiement contre expiration | `integration/resilience.api.test.ts`, `integration/inventory.api.test.ts` | Stock physique et éventuels composants d’ensembles |
+| Pièces communes, panier mixte, changement de composition, retour de paiement membre | `integration/shared-stock.api.test.ts`, `inventory.spec.ts`, `providers.spec.ts` | PostgreSQL réel. Prestataires simulés. |
 | Webhooks signés répétés, remboursements désordonnés, fidélité et notification unique | `integration/security-commerce.api.test.ts`, `integration/resilience.api.test.ts` | Recette financière avec les comptes de test externes |
 | Gestion des produits/stocks, comptage périmé, remboursement, préparation et livraison | `inventory.spec.ts`, `launch.spec.ts`, `workflows.spec.ts`, `integration/orders.api.test.ts` | Procédure réelle de préparation, transport et retours |
 | Support, avis/modération, newsletter, préférences email | `integration/contact.api.test.ts`, `integration/customer-admin.api.test.ts`, `launch.spec.ts`, `workflows.spec.ts` | Réception et traitement réels des demandes |
@@ -60,6 +61,7 @@ Le script refuse une base non locale ou sans suffixe de test. Il crée un schém
 - Lecture de listes, filtres, fiches, variantes et configuration commerciale.
 - 192 commandes : création, rejeu de la même clé, puis annulation. Vérification de l’unicité et du stock total restauré.
 - Pic de 64 acheteurs pour 7 unités : exactement 7 réservations, 57 refus métier et aucun stock négatif.
+- Sur les mêmes 7 hoodies, 64 paniers alternent ensemble et pièce seule. Vérifier les 7 réservations, les 57 refus et le solde de pantalons selon les paniers acceptés. Envoyer simultanément deux annulations par commande et retrouver exactement 7 pièces de chaque référence.
 - Vérification de disponibilité après charge et fermeture du serveur.
 
 Le rapport conserve la révision, l’état modifié ou propre du dépôt, Node, les ressources logiques, le nombre de requêtes, les statuts, les latences p50/p95/p99/max, le débit, la mémoire du processus et les invariants en base. Le budget de régression est p95 inférieur à 2000 ms par phase ; ce seuil n’est pas un engagement commercial.

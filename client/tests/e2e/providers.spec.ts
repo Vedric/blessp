@@ -86,6 +86,47 @@ test('blocked Google popup shows an actionable error and allows another attempt'
   await button.click(); await expect(button).toBeEnabled(); await expect(page.getByText(/Google sign-in failed/i)).toBeVisible();
 });
 
+async function settleTwice(page: Page, order: { id: string; transactionKey: string; totalCents: number }) {
+  const Stripe = require('../../../server/node_modules/stripe');
+  const data = JSON.stringify({ id: 'evt_' + crypto.randomUUID(), type: 'payment_intent.succeeded',
+    data: { object: { id: order.transactionKey, currency: 'cad', amount: order.totalCents, amount_received: order.totalCents, metadata: { orderId: order.id } } } });
+  const signature = Stripe.webhooks.generateTestHeaderString({ payload: data, secret: process.env.STRIPE_WEBHOOK_SECRET });
+  const notify = () => page.request.post('/api/v1/payments/webhook', { data, headers: { 'Content-Type': 'application/json', 'stripe-signature': signature } });
+  expect((await notify()).status()).toBe(200);
+  expect((await notify()).status()).toBe(200);
+}
+
+async function addMedium(page: Page, product: { id: string }) {
+  await page.goto(`/products/${product.id}`); await page.getByRole('button', { name: 'M', exact: true }).click();
+  await page.getByRole('button', { name: 'Add to Cart', exact: true }).first().click(); await expect(page.getByText(/added to cart/i).first()).toBeVisible();
+}
+
+async function fillShipping(page: Page) {
+  for (const [key, value] of Object.entries({ firstName: 'PayPal', lastName: 'Browser', addressLine1: '1 Test St', city: 'Ottawa', province: 'ON', postalCode: 'K1A 0B1' })) await page.locator(`#shipping-${key}`).fill(value);
+}
+
+async function sharedSet() {
+  const product = { sizes: ['M'], colors: ['Black'], price: 6000, picture: '/img/black_hoody_1.jpeg' };
+  const part = async (category: string, isActive: boolean) => {
+    const row = await db.product.create({ data: {
+      ...product, name: category + ' ' + crypto.randomUUID(), category, isActive,
+      variants: { create: { size: 'M', color: 'Black', stock: 1 } },
+    }, include: { variants: true } });
+    ownProducts.push(row.id);
+    return row.variants[0];
+  };
+  const hoodie = await part('hoodies', true);
+  const pants = await part('pants', false);
+  const set = await db.product.create({ data: {
+    ...product, category: 'sets', name: 'Duo ' + crypto.randomUUID(), price: 11900,
+    variants: { create: { size: 'M', color: 'Black', stock: 0, hoodieId: hoodie.id, pantsId: pants.id } },
+  } });
+  ownProducts.push(set.id);
+  const stock = () => Promise.all([hoodie, pants].map(async ({ id }) =>
+    (await db.productVariant.findUniqueOrThrow({ where: { id } })).stock));
+  return { set, hoodie, pants, stock };
+}
+
 async function prepareCheckout(page: Page, product?: { id: string }) {
   await sdk(page);
   if (!product) {
@@ -98,10 +139,9 @@ async function prepareCheckout(page: Page, product?: { id: string }) {
     ownProducts.push(fixture.id);
     product = fixture;
   }
-  await page.goto(`/products/${product.id}`); await page.getByRole('button', { name: 'M', exact: true }).click();
-  await page.getByRole('button', { name: 'Add to Cart', exact: true }).first().click(); await expect(page.getByText(/added to cart/i).first()).toBeVisible();
+  await addMedium(page, product);
   await page.goto('/checkout'); await page.locator('#guest-email').fill(`paypal-browser-${crypto.randomUUID()}@example.com`);
-  for (const [key, value] of Object.entries({ firstName: 'PayPal', lastName: 'Browser', addressLine1: '1 Test St', city: 'Ottawa', province: 'ON', postalCode: 'K1A 0B1' })) await page.locator(`#shipping-${key}`).fill(value);
+  await fillShipping(page);
   const paypal = page.getByRole('radio', { name: 'PayPal', exact: true });
   await paypal.evaluate(input => input.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await expect.poll(() => paypal.evaluate(input => {
@@ -116,6 +156,94 @@ async function checkout(page: Page) {
   await page.getByRole('button', { name: 'Continue to Payment', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Continue with PayPal', exact: true })).toBeVisible();
 }
+test('a set and a single hoodie compete for the same unit before payment and release all units on Back', async ({ page }) => {
+  const { set, hoodie, stock } = await sharedSet();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await addMedium(page, { id: hoodie.productId });
+  await prepareCheckout(page, set);
+  const email = await page.locator('#guest-email').inputValue();
+  const payments: string[] = [];
+  page.on('request', req => { if (req.method() === 'POST' && req.url().includes('/payments/')) payments.push(req.url()); });
+  const submit = page.getByRole('button', { name: 'Continue to Payment', exact: true });
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('Not enough stock');
+  expect(payments).toHaveLength(0);
+  expect(await db.order.count({ where: { guestEmail: email } })).toBe(0);
+  expect(await stock()).toEqual([1, 1]);
+  await db.productVariant.update({ where: { id: hoodie.id }, data: { stock: 2 } });
+  await submit.click();
+  await expect(page.getByRole('button', { name: 'Continue with PayPal', exact: true })).toBeVisible();
+  expect(await stock()).toEqual([0, 0]);
+  expect(await db.order.count({ where: { guestEmail: email } })).toBe(1);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.locator('#shipping-firstName')).toBeVisible();
+  expect(await stock()).toEqual([2, 1]);
+});
+
+test('a member returns from a simulated card challenge and sees the set only confirmed after settlement', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.route('https://js.stripe.com/**', route => route.fulfill({
+    contentType: 'application/javascript', body: stripeScript.replace('requires_payment_method', 'processing'),
+  }));
+  const { set, hoodie, pants, stock } = await sharedSet();
+  await sdk(page);
+  await page.goto('/profile/orders');
+  await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My Orders', exact: true })).toBeVisible();
+  await addMedium(page, set);
+  await page.goto('/checkout');
+  await fillShipping(page);
+  await page.getByRole('radio', { name: /Card, Apple Pay or Google Pay/ }).check();
+  await page.getByRole('button', { name: 'Continue to Payment' }).click();
+  await expect(page.getByRole('button', { name: 'Place Order' })).toBeEnabled();
+  const pending = await page.evaluate(() => JSON.parse(sessionStorage.getItem('blessp_checkout_pending')!));
+  const order = await db.order.findUniqueOrThrow({ where: { id: pending.orderId }, include: { items: true } });
+  expect(order.userId).toBeTruthy();
+  expect(order.items).toMatchObject([{ productId: set.id, reservedVariantIds: [hoodie.id, pants.id] }]);
+  expect(await stock()).toEqual([0, 0]);
+  await page.goto('/checkout?payment_intent_client_secret=' + encodeURIComponent(pending.clientSecret) + '&redirect_status=succeeded');
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page.getByRole('button', { name: 'Check my payment' })).toBeVisible();
+  await expect(page.getByText(/order confirmed/i)).toHaveCount(0);
+  expect((await db.order.findUniqueOrThrow({ where: { id: order.id } })).paymentStatus).toBe('pending');
+  await settleTwice(page, order);
+  await expect(page.getByText(/order confirmed/i).first()).toBeVisible();
+  await page.goto('/profile/orders/' + order.id);
+  await expect(page.locator('main')).toContainText(order.orderNumber);
+  await expect(page.locator('main')).toContainText(set.name);
+  expect(await db.orderStatusHistory.count({ where: { orderId: order.id, status: 'paid' } })).toBe(1);
+  expect(await stock()).toEqual([0, 0]);
+});
+
+test('a guest retries a lost card status check, then recovers the cart after a cancellation', async ({ page }) => {
+  const { set, stock } = await sharedSet();
+  await page.route('https://js.stripe.com/**', route => route.fulfill({
+    contentType: 'application/javascript', body: stripeScript.replace('requires_payment_method', 'processing'),
+  }));
+  await prepareCheckout(page, set);
+  const email = await page.locator('#guest-email').inputValue();
+  await page.getByRole('radio', { name: /Card, Apple Pay or Google Pay/ }).check();
+  await page.getByRole('button', { name: 'Continue to Payment' }).click();
+  await expect(page.getByRole('button', { name: 'Place Order' })).toBeEnabled();
+  const order = await db.order.findFirstOrThrow({ where: { guestEmail: email } });
+  let checks = 0;
+  await page.route('**/orders/guest/lookup', route => ++checks === 2 ? route.abort() : route.continue());
+  await page.reload();
+  const retry = page.getByRole('button', { name: 'Check my payment' });
+  await expect(retry).toBeEnabled();
+  expect(checks).toBe(2);
+  expect(await stock()).toEqual([0, 0]);
+  const cancelled = await page.request.post('/api/v1/payments/cancel', { data: { orderId: order.id, email } });
+  expect(cancelled.status()).toBe(204);
+  await retry.click();
+  await expect(page.getByRole('alert')).toContainText('reservation expired');
+  await expect(page.locator('#guest-email')).toHaveValue(email);
+  await expect(page.getByRole('button', { name: 'Continue to Payment' })).toBeEnabled();
+  expect(await page.evaluate(() => sessionStorage.getItem('blessp_checkout_pending'))).toBeNull();
+  expect(await stock()).toEqual([1, 1]);
+  expect(await db.order.count({ where: { guestEmail: email } })).toBe(1);
+});
+
 test('PayPal guest checkout approves, captures, confirms and restores the real order', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await prepareCheckout(page);
@@ -258,13 +386,7 @@ test('card checkout keeps distinct billing after reload, retries a decline and w
   await expect(pay).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Check my payment' })).toBeDisabled();
   await expect(page.getByText(/order confirmed/i)).toHaveCount(0);
-  const Stripe = require('../../../server/node_modules/stripe');
-  const data = JSON.stringify({ id: 'evt_' + crypto.randomUUID(), type: 'payment_intent.succeeded',
-    data: { object: { id: order.transactionKey, currency: 'cad', amount: order.totalCents, amount_received: order.totalCents, metadata: { orderId: order.id } } } });
-  const signature = Stripe.webhooks.generateTestHeaderString({ payload: data, secret: process.env.STRIPE_WEBHOOK_SECRET });
-  const notify = () => page.request.post('/api/v1/payments/webhook', { data, headers: { 'Content-Type': 'application/json', 'stripe-signature': signature } });
-  expect((await notify()).status()).toBe(200);
-  expect((await notify()).status()).toBe(200);
+  await settleTwice(page, order);
   await expect(page.getByText(/order confirmed/i).first()).toBeVisible();
   expect(await db.orderStatusHistory.count({ where: { orderId: order.id, status: 'paid' } })).toBe(1);
   expect(await db.emailOutbox.count({ where: { id: 'order-confirmation-' + order.id } })).toBe(1);

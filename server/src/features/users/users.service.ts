@@ -190,7 +190,13 @@ export class UsersService {
   async exportData(userId: string) {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: {
       email: true, firstName: true, lastName: true, createdAt: true, emailVerifiedAt: true,
-      addresses: true, orders: { include: { items: true, statusHistory: true } }, reviews: true,
+      addresses: true, orders: { include: {
+        items: { select: {
+          id: true, orderId: true, productId: true, productKey: true, productName: true,
+          quantity: true, unitPriceCents: true, size: true, color: true,
+        } },
+        statusHistory: true,
+      } }, reviews: true,
       emailPreference: true, loyaltyPoints: true, loyaltyTransactions: true,
       cartItems: true, wishlistItems: true,
       oauthAccounts: { select: { provider: true, createdAt: true } },

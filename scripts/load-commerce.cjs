@@ -121,8 +121,38 @@ async function phase(name, concurrency, work) {
     assert.deepEqual(burst.statuses, { 201: 7, 422: 57 });
     assert.equal((await prisma.productVariant.findFirstOrThrow({ where: { productId: last.id } })).stock, 0);
     assert.equal(await prisma.order.count({ where: { status: 'pending' } }), 7);
+    const [hoodie, pants] = await Promise.all([17, 18].map(async index => {
+      const variant = await prisma.productVariant.findFirstOrThrow({ where: { productId: products[index].id } });
+      return prisma.productVariant.update({ where: { id: variant.id }, data: { stock: 7 } });
+    }));
+    const set = await prisma.product.create({ data: {
+      name: 'Shared stock', price: 11900, category: 'sets', sizes: ['M'], colors: ['Black'],
+      variants: { create: { size: 'M', color: 'Black', stock: 0, hoodieId: hoodie.id, pantsId: pants.id } },
+    } });
+    const winners = [];
+    const email = 'shared@example.com';
+    await phase('shared-stock-burst', 64, async (send, worker) => {
+      const productId = worker % 2 === 0 ? set.id : hoodie.productId;
+      const result = await send('/api/v1/orders/guest', { ...shipping, email, checkoutKey: randomUUID(),
+        items: [{ productId, size: 'M', color: 'Black', quantity: 1 }] });
+      assert.ok([201, 422].includes(result.status), `Unexpected shared stock response ${result.status}`);
+      if (result.status === 201) winners.push({ orderId: result.data.id, productId });
+    });
+    assert.deepEqual(report.phases.at(-1).statuses, { 201: 7, 422: 57 });
+    assert.equal(new Set(winners.map(item => item.orderId)).size, 7);
+    const stock = async productId => (await prisma.variantAvailability.findFirstOrThrow({ where: { productId } })).stock;
+    assert.equal(await stock(hoodie.productId), 0);
+    assert.equal(await stock(pants.productId), 7 - winners.filter(item => item.productId === set.id).length);
+    assert.equal(await stock(set.id), 0);
+    await phase('shared-stock-cancel', 14, async (send, worker) => {
+      const { orderId } = winners[worker % winners.length];
+      assert.equal((await send('/api/v1/payments/cancel', { orderId, email })).status, 204);
+    });
+    assert.equal(await prisma.order.count({ where: { guestEmail: email, status: 'cancelled' } }), 7);
+    assert.equal(await prisma.order.count({ where: { status: 'pending' } }), 7);
+    for (const id of [hoodie.productId, pants.productId, set.id]) assert.equal(await stock(id), 7);
     assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/health/ready`)).status, 200);
-    report.invariants = { taxedOrdersCancelled: 96, untaxedOrdersCancelled: 96, cancelledOrders: 192, duplicateOrders: 0, burstOrders: 7, rejectedBuyers: 57, availableBurstStock: 0, readyAfterLoad: true };
+    report.invariants = { taxedOrdersCancelled: 96, untaxedOrdersCancelled: 96, cancelledOrders: 192, duplicateOrders: 0, burstOrders: 7, rejectedBuyers: 57, availableBurstStock: 0, sharedOrders: 7, sharedRejected: 57, sharedReleased: 7, readyAfterLoad: true };
     report.passed = true;
   } catch (error) {
     report.failure = error.message; process.exitCode = 1;

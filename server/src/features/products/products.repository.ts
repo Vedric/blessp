@@ -1,8 +1,19 @@
+import { transaction } from '../../core/database/transaction';
+import { protectComposition } from '../inventory/composition';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../core/database/client';
 import { CreateProductDto, UpdateProductDto, ProductQueryParams } from './products.types';
 
 export class ProductsRepository {
+  async lowStockProducts(ids: string[]) {
+    const variants = await prisma.variantAvailability.findMany({
+      where: { productId: { in: ids }, stock: { gt: 0, lte: 5 } },
+      select: { productId: true },
+      distinct: ['productId'],
+    });
+    return new Set(variants.map(v => v.productId));
+  }
+
   async findAll(params: ProductQueryParams) {
     const { page = 1, perPage = 20, category, search, sort, isActive, minPrice, maxPrice, colors, sizes } = params;
     const skip = (page - 1) * perPage;
@@ -31,7 +42,7 @@ export class ProductsRepository {
         orderBy,
         skip,
         take: perPage,
-        include: { variants: { select: { stock: true } } },
+        include: { availability: { select: { stock: true } } },
       }),
       prisma.product.count({ where }),
     ]);
@@ -48,7 +59,7 @@ export class ProductsRepository {
   async findById(id: string) {
     return prisma.product.findUnique({
       where: { id, deletedAt: null },
-      include: { variants: { select: { stock: true } } },
+      include: { availability: { select: { stock: true } } },
     });
   }
 
@@ -60,7 +71,7 @@ export class ProductsRepository {
         onfrontOrder: { not: null },
       },
       orderBy: { onfrontOrder: 'asc' },
-      include: { variants: { select: { stock: true } } },
+      include: { availability: { select: { stock: true } } },
     });
   }
 
@@ -83,9 +94,9 @@ export class ProductsRepository {
   }
 
   async update(id: string, data: UpdateProductDto) {
-    return prisma.product.update({
-      where: { id },
-      data,
+    return transaction(async tx => {
+      await protectComposition(tx, id, data);
+      return tx.product.update({ where: { id, deletedAt: null }, data });
     });
   }
 
@@ -119,15 +130,16 @@ export class ProductsRepository {
         category: { in: categories },
         ...(colors.length > 0 && { colors: { hasSome: colors } }),
       },
+      include: { availability: { select: { stock: true } } },
       take: 10,
       orderBy: { createdAt: 'desc' },
     });
   }
 
   async softDelete(id: string) {
-    return prisma.product.update({
-      where: { id },
-      data: { deletedAt: new Date(), isActive: false },
+    return transaction(async tx => {
+      await protectComposition(tx, id, null);
+      return tx.product.update({ where: { id, deletedAt: null }, data: { deletedAt: new Date(), isActive: false } });
     });
   }
 

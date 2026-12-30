@@ -1,3 +1,4 @@
+import { reserveItems, returnItems } from '../inventory/reservations';
 import { notifyOrderUpdate } from './order.notifications';
 import crypto from 'node:crypto';
 import type { TaxLine } from '../../core/config/commerce.schema';
@@ -5,9 +6,6 @@ import { quoteShipping, quoteTaxes } from '../commerce/commerce.service';
 import { Prisma, type Order, type OrderItem } from '@prisma/client';
 import { NotFoundError, ForbiddenError, ValidationError, ConflictError } from '../../core/errors/http.errors';
 import { OrdersRepository, generateOrderNumber } from './orders.repository';
-import { CartRepository } from '../cart/cart.repository';
-import { CouponsService } from '../coupons/coupons.service';
-import { VariantsRepository } from '../products/variants.repository';
 import { OrderResponse, OrderItemResponse, CreateOrderDto, OrderQueryParams } from './orders.types';
 import { transaction, lockResource } from '../../core/database/transaction';
 import { MAX_AMOUNT_CENTS } from '../../core/types/money';
@@ -26,20 +24,13 @@ export const VALID_STATUS_TRANSITIONS: Record<string, string[]> = {
 export async function releaseReservation(tx: Prisma.TransactionClient, order: Order & { items: OrderItem[] }): Promise<void> {
   if (order.stockReleasedAt || order.paymentStatus !== 'pending') return;
   if (!order.checkoutKey || !order.expiresAt) throw new ValidationError('Legacy order inventory must be reconciled manually before cancellation.');
-  for (const item of [...order.items].sort((a, b) => `${a.productId}/${a.size}/${a.color}`.localeCompare(`${b.productId}/${b.size}/${b.color}`))) {
-    if (item.productId) await tx.productVariant.updateMany({ where: { productId: item.productId, size: item.size ?? '', color: item.color ?? '' }, data: { stock: { increment: item.quantity } } });
-  }
+  await returnItems(tx, order.items);
   if (order.couponReserved && order.couponCode) await tx.coupon.updateMany({ where: { code: order.couponCode, currentUses: { gt: 0 } }, data: { currentUses: { decrement: 1 } } });
   await tx.order.update({ where: { id: order.id }, data: { stockReleasedAt: new Date(), couponReserved: false, status: 'cancelled' } });
 }
 
 export class OrdersService {
-  constructor(
-    private readonly ordersRepository: OrdersRepository,
-    private readonly cartRepository: CartRepository,
-    private readonly couponsService: CouponsService,
-    private readonly variantsRepository: VariantsRepository = new VariantsRepository(),
-  ) {}
+  constructor(private readonly ordersRepository: OrdersRepository) {}
 
   async createOrder(userId: string, dto: CreateOrderDto): Promise<OrderResponse> {
     return this.placeOrder(userId, dto);
@@ -77,15 +68,7 @@ export class OrdersService {
         if (line.quantity > 100) throw new ValidationError('Maximum quantity is 100 per variant.');
         lines.set(key, line);
       }
-      const items = [];
-      for (const [, line] of [...lines.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-        const product = await tx.product.findUnique({ where: { id: line.productId, isActive: true, deletedAt: null } });
-        if (!product) throw new ValidationError('One or more products are unavailable.');
-        if ((product.sizes.length && !product.sizes.includes(line.size)) || (product.colors.length && !product.colors.includes(line.color))) throw new ValidationError('Select a valid size and color.');
-        const reserved = await tx.productVariant.updateMany({ where: { productId: line.productId, size: line.size, color: line.color, stock: { gte: line.quantity } }, data: { stock: { decrement: line.quantity } } });
-        if (reserved.count !== 1) throw new ValidationError(`Insufficient stock or invalid variant for "${product.name}".`);
-        items.push({ ...line, productKey: product.id, productName: product.name, unitPriceCents: product.price });
-      }
+      const items = await reserveItems(tx, [...lines.values()]);
       const subtotal = items.reduce((sum, i) => sum + i.quantity * i.unitPriceCents, 0);
       if (!Number.isSafeInteger(subtotal) || subtotal > MAX_AMOUNT_CENTS) throw new ValidationError('Order subtotal exceeds the supported amount.');
       let discountCents = 0;
@@ -142,14 +125,14 @@ export class OrdersService {
       throw new ForbiddenError('You do not have access to this order.');
     }
 
-    return this.toOrderResponse(order);
+    return this.toOrderResponse(order, isAdmin);
   }
 
   async getUserOrders(userId: string, params: OrderQueryParams) {
     const result = await this.ordersRepository.findByUserId(userId, params);
 
     return {
-      data: result.items.map(this.toOrderResponse),
+      data: result.items.map(order => this.toOrderResponse(order)),
       pagination: {
         page: result.page,
         perPage: result.perPage,
@@ -163,7 +146,7 @@ export class OrdersService {
     const result = await this.ordersRepository.findAll(params);
 
     return {
-      data: result.items.map(this.toOrderResponse),
+      data: result.items.map(order => this.toOrderResponse(order, true)),
       pagination: {
         page: result.page,
         perPage: result.perPage,
@@ -191,7 +174,7 @@ export class OrdersService {
       if (status === 'shipped' || status === 'delivered') await notifyOrderUpdate(tx, result, status);
       return result;
     });
-    return this.toOrderResponse(updated);
+    return this.toOrderResponse(updated, true);
   }
 
   async getOrderTimeline(userId: string, orderId: string, isAdmin: boolean) {
@@ -234,6 +217,7 @@ export class OrdersService {
       productId: string | null;
       productKey: string;
       productName: string;
+      reservedPartLabels?: string[];
       quantity: number;
       unitPriceCents: number;
       size: string | null;
@@ -241,7 +225,7 @@ export class OrdersService {
     }>;
     createdAt: Date;
     updatedAt: Date;
-  }): OrderResponse {
+  }, forAdmin = false): OrderResponse {
     return {
       id: order.id,
       orderNumber: order.orderNumber ?? null,
@@ -268,6 +252,7 @@ export class OrdersService {
         productId: item.productId,
         productKey: item.productKey,
         productName: item.productName,
+        ...(forAdmin && item.reservedPartLabels?.length && { components: item.reservedPartLabels }),
         quantity: item.quantity,
         unitPriceCents: item.unitPriceCents,
         size: item.size,
