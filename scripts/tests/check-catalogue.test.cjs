@@ -97,11 +97,11 @@ test('every variant needs an explicit decision; excluding one requires empty com
   assert.equal(validateCatalogue(encode(rows)).variantCount, 31);
 });
 
-test('shared or undecided set stock cannot be approved accidentally', () => {
+test('rejects a separate quantity on a shared set and requires an explicit stock policy', () => {
   for (const policy of ['', 'partage', 'partagé', 'unknown']) {
     const rows = fixture(); const set = rows.find(row => row[0].endsWith(' Set'));
     set[6] = policy;
-    expectInvalid(rows, /Stock partagé non pris en charge|Confirmer separe ou partage/);
+    expectInvalid(rows, /stock propre|Confirmer separe ou partage/);
   }
   const rows = fixture(); rows[1][6] = 'separe';
   expectInvalid(rows, /uniquement les ensembles/);
@@ -193,4 +193,39 @@ test('CLI success, rejection, missing input and usage have deterministic exit co
     fs.writeFileSync(file, 'x'.repeat(1024 * 1024 + 1));
     assert.match(JSON.parse(run([file, '--json']).stdout).errors[0].message, /1 Mio/);
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('shared stock derives each set from matching pieces including a private black pants row', () => {
+  const rows = fixture();
+  for (const row of rows.filter(r => r[0].endsWith(' Set') && r[2] === 'M')) {
+    row[5] = ''; row[6] = 'partagé';
+  }
+  rows.push(['Black Pants', 'Black', 'M', 'interne', '', '7', '', '']);
+  rows.find(r => r[0] === 'Essential Blue Pants' && r[2] === 'M')[5] = '0';
+  const result = validateCatalogue(encode(rows));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.variantCount, 32);
+  assert.equal(result.totalPhysicalQuantity, 147);
+  assert.equal(result.internalParts[0].physicalQuantity, 7);
+  const sets = result.variants.filter(v => v.stockPolicy === 'partage');
+  assert.deepEqual(sets.map(v => v.available), [5, 0, 5]);
+  assert.ok(sets.every(v => v.physicalQuantity === 0));
+  assert.deepEqual(sets[0].components, ['Classic Black Hoodie', 'Black Pants']);
+  rows.pop();
+  expectInvalid(rows, /Black Pants/);
+});
+
+test('rejects shared stock without exact pieces, double counts and stray private parts', () => {
+  const rows = fixture();
+  const set = rows.find(row => row[0].startsWith('Pink Hoodie'));
+  set[6] = 'partage';
+  expectInvalid(rows, /stock propre/);
+  set[5] = '';
+  set[2] = 'XS';
+  expectInvalid(rows, /Rose Pink/);
+  set[2] = 'S';
+  rows.push(['Black Pants', 'Black', 'S', 'interne', '', '1', '', '']);
+  expectInvalid(rows, /sans ensemble/);
+  rows.at(-1)[3] = 'oui';
+  expectInvalid(rows, /interne/);
 });

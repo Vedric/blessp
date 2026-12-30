@@ -63,7 +63,7 @@ Les 13 photos produit ont été ouvertes et examinées visuellement. Tous les fi
 
 - Valider les prix et compter les quantités par taille et couleur ; reprendre les photos existantes.
 - Confirmer les noms commerciaux, la composition, les mesures, l’entretien et les caractéristiques. Les mentions actuelles « coton biologique », « 400/380 GSM », broderie et résistance à la décoloration ne sont pas démontrées par les photos.
-- Décider si les ensembles disposent d’un stock physique séparé ou utilisent les mêmes pièces que les ventes à l’unité. Le code gère actuellement chaque produit indépendamment ; il ne déduit pas automatiquement les composants d’un ensemble.
+- Pour chaque taille et couleur, identifier les lots emballés à part et les ensembles préparés avec les pièces du rayon. Appliquer le [guide des stocks](runbooks/011-inventory.md).
 - Améliorer les vues si possible : le pantalon rose dispose surtout d’un détail, partagé avec le hoodie ; le pantalon bleu n’a qu’un détail et l’ensemble bleu une seule vue arrière. Les autres photos existantes peuvent déjà enrichir les galeries, sans attendre un nouveau shooting.
 - Le PNG rose est plus petit (599 × 773) mais pèse environ 425 Kio ; l’ensemble bleu pèse environ 749 Kio. Préparer ultérieurement des formats et tailles adaptés à l’affichage en conservant les originaux.
 - Rapprocher les fiches avec les produits réellement vendus, puis les enregistrer par le parcours administratif. Ne pas lancer le seed de démonstration pour remplir la production.
@@ -74,7 +74,7 @@ Les médias locaux sont livrés avec l’application ; un service externe de sto
 
 La section « Compléter le look » présente désormais le prix de chaque article et un lien vers sa fiche pour sélectionner taille et couleur. Elle ne promet plus une réduction de 10 % absente du calcul serveur et n’ajoute plus silencieusement deux premières variantes au panier. Une panne de recommandations ne bloque pas la fiche principale. Les noms longs reviennent à la ligne sur mobile, y compris dans les produits associés.
 
-Cette correction ne crée pas de stock partagé pour les ensembles et ne valide ni leurs prix ni leurs quantités physiques.
+Les photos ne suffisent pas à confirmer les prix, les quantités ni la composition des ensembles.
 
 ## Préparer et contrôler les données commerciales
 
@@ -94,13 +94,21 @@ Ouvrir le CSV en UTF-8, avec le point-virgule comme séparateur. Conserver les h
 | --- | --- |
 | `produit_existant_a_valider` | Conserver le nom de référence pour le rapprochement. Le nom commercial final reste à confirmer dans l’administration. Une nouvelle fiche absente du modèle nécessite d’étendre cette revue. |
 | `couleur_exemple_a_valider`, `taille_exemple_a_valider` | Remplacer les exemples par les variantes réelles ; supprimer ou ajouter des lignes selon le besoin. Garder au moins une ligne pour chaque produit, même exclu. |
-| `variante_reellement_vendue_oui_non` | Écrire explicitement `oui` ou `non`. Aucune décision n’est déduite d’une cellule vide. |
+| `variante_reellement_vendue_oui_non` | Écrire `oui` ou `non`. Seule la ligne complémentaire `Black Pants` prend la valeur `interne`. |
 | `prix_unitaire_CAD_a_confirmer` | Pour une variante vendue : prix positif, par exemple `85,50` ou `85.50`, sans symbole ni séparateur de milliers. Même prix pour toutes les variantes d’un produit. |
-| `quantite_physique_vendable` | Pour une variante vendue : entier entre 0 et 1000000. `0` indique une rupture déclarée ; vide indique une information manquante. Compter les pièces réellement disponibles. |
-| `ensemble_stock_separe_ou_partage` | Pour un ensemble vendu : `separe` seulement si ses pièces sont effectivement réservées à cet ensemble. `partage` bloque la validation puisque la déduction des composants n’existe pas encore. Laisser vide pour un article à l’unité. |
+| `quantite_physique_vendable` | Entier de 0 à 1000000 pour une pièce vendue, interne ou un lot séparé. Zéro signifie rupture. Laisser vide pour un ensemble partagé. |
+| `ensemble_stock_separe_ou_partage` | Pour un ensemble vendu, choisir `separe` si les lots sont réservés ou `partage` si les pièces sont communes. Laisser vide pour une pièce. |
 | `notes` | Informations de préparation, sans secrets ; 2000 caractères au maximum. |
 
-Pour une variante exclue (`non`), laisser prix, quantité et règle de stock vides. Les variantes restantes d’une fiche ne doivent pas réintroduire implicitement des pièces exclues. Un ensemble à stock partagé peut rester exclu pendant que les ventes à l’unité sont préparées ; il ne faut pas le déclarer séparé pour contourner le contrôle.
+Pour une variante exclue (`non`), laisser prix, quantité et règle de stock vides. Un ensemble partagé a son propre prix. La quantité disponible est la plus petite des deux quantités des pièces de même taille et couleur. Compter chaque pièce une seule fois.
+
+| Ensemble | Hoodie | Pantalon |
+| --- | --- | --- |
+| Bleu | Ocean Blue Hoodie | Essential Blue Pants |
+| Rose | Rose Pink Hoodie | Rose Pink Pants |
+| Noir | Classic Black Hoodie | Black Pants |
+
+Pour le noir partagé, ajouter une ligne `Black Pants` par taille concernée avec `interne`, sans prix ni règle de stock. Cette pièce reste inactive à la vente seule. Dans la boutique, créer la fiche interne avec un prix technique conforme au formulaire et la garder inactive. Pour le bleu et le rose partagés, renseigner les deux fiches à l’unité. Le CSV contrôle ces correspondances. Configurer ensuite les liens dans [Gestion des stocks](runbooks/011-inventory.md).
 
 Le contrôle détecte notamment les cellules manquantes, variantes dupliquées, prix contradictoires, montants invalides, limites incompatibles avec l’administration et décisions d’ensemble non résolues. Les numéros signalés sont ceux des **enregistrements CSV**, en-tête compris ; une note sur plusieurs lignes ne compte que pour un enregistrement. Une erreur donne le code de sortie 1 (usage incorrect : 2). Les tests de cet outil sont exécutés par `npm run test:scripts` et par la CI.
 

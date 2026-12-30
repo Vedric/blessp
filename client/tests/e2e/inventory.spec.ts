@@ -150,3 +150,57 @@ test('inventory loading failures offer a working retry', async ({ page }) => {
   fail = false; await page.locator('main').getByRole('alert').getByRole('button').click();
   await expect(page.locator('main').getByRole('alert')).toHaveCount(0); await expect(page.locator('main article').first()).toBeVisible();
 });
+
+test('admin links matching pieces on mobile and checks the public stock without counting sets twice', async ({ page }) => {
+  const { product: hoodie, variant } = await fixture(page);
+  async function create(category: string, units: number, active: boolean) {
+    const product = await db.product.create({ data: {
+      name: category + ' ' + crypto.randomUUID(), price: 11900, category, sizes: ['M'], colors: ['Black'], isActive: active,
+      variants: { create: { size: 'M', color: 'Black', stock: units } },
+    }, include: { variants: true } });
+    productIds.push(product.id);
+    return product;
+  }
+  const pants = await create('pants', 2, false);
+  const set = await create('sets', 0, true);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const row = await inventory(page, set.name);
+  const button = row.getByRole('button', { name: 'Set components' });
+  await button.click();
+  const dialog = page.getByRole('dialog');
+  const save = dialog.getByRole('button', { name: 'Save components' });
+  await expect(save).toBeDisabled();
+  await dialog.getByRole('combobox', { name: 'Hoodie' }).selectOption(variant.id);
+  await dialog.getByRole('combobox', { name: 'Pants' }).selectOption(pants.variants[0].id);
+  await expect(dialog.getByRole('status')).toContainText('2 sets available');
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toContainText('Shared stock');
+  await expect(row.getByRole('button', { name: 'Adjust stock' })).toHaveCount(0);
+  await expect(row).toContainText('Low stock');
+  await page.goto('/admin/products/' + set.id + '/edit');
+  await expect(page.getByRole('link', { name: /Shared stock/ })).toContainText('2');
+  await expect(page.getByRole('spinbutton', { name: 'Stock M Black' })).toHaveCount(0);
+  await page.goto('/products/' + set.id);
+  await expect(page.getByRole('button', { name: 'Add to Cart', exact: true }).first()).toBeEnabled();
+  const top = await inventory(page, hoodie.name);
+  await top.getByRole('button', { name: 'Adjust stock' }).click();
+  await page.locator('#inventory-quantity').fill('0');
+  await page.locator('#inventory-reason').selectOption('count');
+  await dialog.getByRole('button', { name: 'Save adjustment' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.goto('/products/' + set.id);
+  await expect(page.locator('main')).toContainText(/out of stock/i);
+  await page.goto('/admin/inventory');
+  await page.locator('#inventory-search').fill(set.name);
+  await expect(row).toHaveCount(1);
+  await expect(button).toBeEnabled();
+  await button.click();
+  await dialog.getByRole('checkbox').uncheck();
+  await dialog.getByRole('button', { name: 'Use separate stock' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Adjust stock' })).toBeVisible();
+  expect(await stock(pants.variants[0].id)).toBe(2);
+  expect(await stock(set.variants[0].id)).toBe(0);
+});

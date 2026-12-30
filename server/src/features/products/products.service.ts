@@ -16,7 +16,11 @@ export class ProductsService {
 
     type ListResult = { data: ProductResponse[]; pagination: { page: number; perPage: number; totalItems: number; totalPages: number } };
     const cached = await this.cache.get<ListResult>(cacheKey);
-    if (cached) return cached;
+    if (cached) {
+      if (!cached.data.length) return cached;
+      const low = await this.productsRepository.lowStockProducts(cached.data.map(p => p.id));
+      return { ...cached, data: cached.data.map(p => ({ ...p, hasLowStock: low.has(p.id) })) };
+    }
 
     const result = await this.productsRepository.findAll(params);
     const response: ListResult = {
@@ -215,6 +219,7 @@ export class ProductsService {
     color: string;
     stock: number;
     sku: string | null;
+    shared?: boolean;
   }): ProductVariantResponse {
     return {
       id: variant.id,
@@ -223,6 +228,7 @@ export class ProductsService {
       color: variant.color,
       stock: variant.stock,
       sku: variant.sku,
+      ...(variant.shared && { shared: true }),
     };
   }
 
@@ -241,10 +247,10 @@ export class ProductsService {
     onfrontOrder: number | null;
     createdAt: Date;
     updatedAt: Date;
-    variants?: Array<{ stock: number }>;
+    availability?: Array<{ stock: number }>;
   }): ProductResponse {
-    const hasLowStock = product.variants
-      ? product.variants.some((v) => v.stock > 0 && v.stock <= 5)
+    const hasLowStock = product.availability
+      ? product.availability.some((v) => v.stock > 0 && v.stock <= 5)
       : false;
 
     return {

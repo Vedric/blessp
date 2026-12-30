@@ -4,6 +4,22 @@
 
 Appliquer `20260917000000_inventory_adjustments` avec le processus Prisma habituel, avant de démarrer cette version serveur. Cette migration additive crée l’historique et ses contraintes ; elle ne modifie aucune quantité existante. Tester d’abord sur une copie de la base cible. Les anciennes interfaces doivent être rechargées : un PUT de variante existante sans `expectedStock` est désormais refusé (409).
 
+Avant le premier partage, sauvegarder la base. Suspendre les commandes et les traitements de stock, attendre les transactions en cours, appliquer `20261230000000_shared_stock` puis mettre à jour tous les serveurs et workers. La migration garde chaque variante en stock séparé. Vérifier une réservation et son annulation avant de rouvrir.
+
+## Ensembles et pièces communes
+
+1. Créer les variantes du hoodie (`hoodies`), du pantalon (`pants`) et de l’ensemble (`sets`). Taille et couleur doivent correspondre exactement. Une pièce réservée aux ensembles reste inactive à la vente seule.
+2. Compter les deux pièces. Laisser la quantité propre de l’ensemble à zéro. Si des lots sont déjà réservés, attendre leur règlement ou leur annulation. Ne jamais effacer les quantités de lots existants pour débloquer le formulaire. Rapprocher les pièces physiques et les réservations avant toute conversion.
+3. Dans **Gestion des stocks**, choisir **Composition de l’ensemble** sur la ligne de la taille concernée. Vérifier les références et la disponibilité calculée, puis enregistrer. Refaire cette étape pour chaque variante.
+4. Avec trois hoodies et deux pantalons, on peut préparer deux ensembles. Un panier contenant un ensemble et un hoodie laisse un hoodie et un pantalon. L’administration compte alors deux pièces physiques et affiche un ensemble disponible. Ne jamais additionner ces trois chiffres.
+5. Pour changer la composition, contrôler les commandes en préparation. Elles conservent les références initiales. Une annulation restitue ces pièces, même si les liens ont changé. Après remboursement, remettre en stock uniquement les pièces reçues et contrôlées. Le retour au stock séparé démarre à zéro et ne modifie aucune pièce.
+
+Les combinaisons de tailles différentes et les lots de plus de deux pièces ne sont pas pris en charge. Pour masquer un composant du rayon, le désactiver. Pour supprimer une fiche ou retirer une option liée, dissocier d’abord les variantes concernées.
+
+### Retour arrière
+
+Suspendre les ventes et garder la version qui comprend les compositions pour réconcilier tous les paiements et toutes les réservations partagées. Vérifier les articles à préparer et conserver leurs références. Dissocier les ensembles, les masquer ou compter les vrais lots séparés. Contrôler les quantités avant toute reprise. Ne jamais relancer une ancienne version avec des liens ou des réservations partagées en cours. Conserver les colonnes et l’historique. Une restauration de sauvegarde nécessite un rapprochement des ventes intervenues depuis la copie.
+
 ## Utilisation
 
 Ouvrir **Administration → Gestion des stocks** (`/admin/inventory`). Rechercher un nom ou SKU, puis filtrer les ruptures ou les faibles stocks. Le seuil indicatif est de 1 à 5 unités. Les quantités portent sur les unités **disponibles**, hors unités déjà réservées dans les commandes en attente. Les produits inactifs et anciennes options restent visibles et signalés ; les produits supprimés sont exclus.

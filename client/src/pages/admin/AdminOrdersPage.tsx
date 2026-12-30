@@ -225,6 +225,9 @@ export default function AdminOrdersPage() {
                                 {item.productName}
                                 {item.size ? ` (${item.size})` : ''}
                                 {item.color ? ` (${item.color})` : ''}
+                                {item.components?.map((part, index) => (
+                                  <span key={index} className="mt-1 block text-xs text-neutral-600">{part} × {item.quantity}</span>
+                                ))}
                               </span>
                               <span className="text-neutral-500">
                                 &times;{item.quantity}

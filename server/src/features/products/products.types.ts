@@ -65,6 +65,7 @@ export interface ProductFiltersResponse {
 }
 
 export interface ProductVariantResponse {
+  shared?: boolean;
   id: string;
   productId: string;
   size: string;

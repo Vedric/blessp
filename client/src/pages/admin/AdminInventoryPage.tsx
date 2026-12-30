@@ -6,9 +6,11 @@ import { api } from '@/lib/api';
 import { Breadcrumbs } from '@/components/common/Breadcrumbs';
 import { Pagination } from '@/components/common/Pagination';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
+import { SetComposition, type SetRow } from './SetComposition';
 import type { ProductVariant } from '@/lib/types';
 
-type Row = ProductVariant & { product: { id: string; name: string; isActive: boolean; sizes: string[]; colors: string[] } };
+type Row = ProductVariant & SetRow & { product: { category: string | null; id: string; name: string; isActive: boolean; sizes: string[]; colors: string[] } };
+type Mode = 'adjust' | 'history' | 'composition';
 type Pages = { page: number; perPage: number; totalItems: number; totalPages: number };
 type Inventory = { items: Row[]; available: number; unconfiguredProducts: number; pagination: Pages };
 type History = { items: { id: string; before: number; after: number; reason: string; note: string | null; createdAt: string; actor: { firstName: string; lastName: string } | null }[]; pagination: Pages };
@@ -25,7 +27,7 @@ export default function AdminInventoryPage() {
   const [error, setError] = useState(false);
   const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<Row | null>(null);
-  const [mode, setMode] = useState<'adjust' | 'history'>('adjust');
+  const [mode, setMode] = useState<Mode>('adjust');
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('restock');
   const [note, setNote] = useState('');
@@ -69,7 +71,7 @@ export default function AdminInventoryPage() {
     return () => controller.abort();
   }, [selected, mode, historyPage, historyAttempt, t]);
 
-  const open = (row: Row, nextMode: 'adjust' | 'history') => {
+  const open = (row: Row, nextMode: Mode) => {
     setSelected(row); setMode(nextMode); setQuantity(String(row.stock)); setReason('restock'); setNote('');
     setDialogError(''); setConflict(false); setHistory(null); setHistoryPage(1); request.current = null;
   };
@@ -79,6 +81,10 @@ export default function AdminInventoryPage() {
     try {
       const variants = await api.get<ProductVariant[]>(`/admin/products/${selected.productId}/variants`);
       const current = variants.find(variant => variant.id === selected.id);
+      if (current?.shared) {
+        setSelected(null); setNotice(t('inventory.compositionReload')); setAttempt(value => value + 1);
+        return;
+      }
       if (!current) throw new Error('Missing variant');
       setSelected({ ...selected, ...current }); setQuantity(String(current.stock)); setConflict(false); setDialogError(''); request.current = null;
       setAttempt(value => value + 1);
@@ -126,18 +132,28 @@ export default function AdminInventoryPage() {
       {!loading && !error && data?.items.length === 0 && <p className="border border-neutral-200 p-6">{t('inventory.empty')}</p>}
       {data?.items.map(row => {
         const selectable = (row.product.sizes.length ? row.product.sizes : ['']).includes(row.size) && (row.product.colors.length ? row.product.colors : ['']).includes(row.color);
-        return <article key={row.id} className="grid min-w-0 gap-4 border border-neutral-200 p-4 sm:grid-cols-[1fr_auto] sm:p-5">
+        return <article key={row.id} className="grid min-w-0 gap-4 border border-neutral-200 p-4 lg:grid-cols-[minmax(0,1fr)_auto] sm:p-5">
           <div className="min-w-0"><h2 className="break-words font-medium text-neutral-900"><Link to={`/admin/products/${row.productId}/edit`} className="underline underline-offset-4">{row.product.name}</Link></h2><p className="mt-2 break-words text-sm text-neutral-600">{row.size || t('common.notAvailable')} / {row.color || t('common.notAvailable')} · SKU : {row.sku || t('common.notAvailable')}</p>{(!row.product.isActive || !selectable) && <p className="mt-2 text-xs text-amber-800">{t('inventory.notOffered')}</p>}</div>
-          <div className="flex flex-wrap items-center gap-4"><div className="min-w-20"><p className="text-2xl font-medium tabular-nums text-neutral-900">{row.stock}</p><p className={`text-xs ${row.stock === 0 ? 'text-red-800' : row.stock <= 5 ? 'text-amber-800' : 'text-neutral-600'}`}>{t(`inventory.states.${row.stock === 0 ? 'out' : row.stock <= 5 ? 'low' : 'available'}`)}</p></div><button disabled={loading} onClick={() => open(row, 'adjust')} className="min-h-11 border border-neutral-900 bg-neutral-900 px-4 text-sm text-white disabled:opacity-50">{t('inventory.adjust')}</button><button disabled={loading} onClick={() => open(row, 'history')} className="min-h-11 px-2 text-sm underline underline-offset-4 disabled:opacity-50">{t('inventory.history')}</button></div>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <div className="min-w-20"><p className="text-2xl font-medium tabular-nums text-neutral-900">{row.stock}</p><p className={`text-xs ${row.stock === 0 ? 'text-red-800' : row.stock <= 5 ? 'text-amber-800' : 'text-neutral-600'}`}>{t(`inventory.states.${row.stock === 0 ? 'out' : row.stock <= 5 ? 'low' : 'available'}`)}</p>
+              {row.hoodieId && <p className="mt-1 text-xs text-neutral-700">{t('inventory.shared')}</p>}
+            </div>
+            {(row.product.category === 'sets' || row.hoodieId) &&
+              <button disabled={loading} onClick={() => open(row, 'composition')} className="min-h-11 border border-neutral-400 px-3 text-sm">{t('inventory.composition')}</button>}
+            {!row.hoodieId && <button disabled={loading} onClick={() => open(row, 'adjust')} className="min-h-11 border border-neutral-900 bg-neutral-900 px-4 text-sm text-white disabled:opacity-50">{t('inventory.adjust')}</button>}
+            <button disabled={loading} onClick={() => open(row, 'history')} className="min-h-11 px-2 text-sm underline underline-offset-4 disabled:opacity-50">{t('inventory.history')}</button></div>
         </article>;
       })}
     </div>
     {data && <Pagination page={page} totalPages={data.pagination.totalPages} onChange={setPage} />}
     {selected && <dialog ref={panel} aria-modal="true" aria-labelledby="inventory-dialog-title" tabIndex={-1} className="fixed inset-0 m-auto max-h-[90svh] w-[calc(100%-24px)] max-w-xl overflow-y-auto border-0 bg-white p-5 text-neutral-900 backdrop:bg-black/60 sm:p-8">
-        <div className="flex items-start justify-between gap-3"><h2 id="inventory-dialog-title" className="font-display text-2xl">{t(mode === 'adjust' ? 'inventory.adjust' : 'inventory.history')}</h2><button disabled={saving} onClick={() => setSelected(null)} aria-label={t('common.close')} className="flex h-11 w-11 shrink-0 items-center justify-center"><X className="h-5 w-5" aria-hidden="true" /></button></div>
+        <div className="flex items-start justify-between gap-3"><h2 id="inventory-dialog-title" className="font-display text-2xl">{t(`inventory.${mode}`)}</h2><button disabled={saving} onClick={() => setSelected(null)} aria-label={t('common.close')} className="flex h-11 w-11 shrink-0 items-center justify-center"><X className="h-5 w-5" aria-hidden="true" /></button></div>
         <p className="mt-3 break-words text-sm text-neutral-600">{selected.product.name} · {selected.size || t('common.notAvailable')} / {selected.color || t('common.notAvailable')}</p>
         {dialogError && <p role="alert" className="mt-5 text-sm text-red-800">{dialogError}</p>}
-        {mode === 'adjust' ? <form onSubmit={save} className="mt-6 space-y-5">
+        {mode === 'composition' ? <SetComposition row={selected}
+          onSaving={value => { submitting.current = value; setSaving(value); }}
+          onSaved={() => { setNotice(t('inventory.compositionSaved')); setSelected(null); setAttempt(value => value + 1); }} />
+        : mode === 'adjust' ? <form onSubmit={save} className="mt-6 space-y-5">
           <p className="text-sm">{t('inventory.current')} : <strong>{selected.stock}</strong></p>
           <label className="block text-sm" htmlFor="inventory-quantity">{t('inventory.newQuantity')}<input id="inventory-quantity" required type="number" min="0" max="1000000" step="1" className={inputClass} value={quantity} disabled={saving || conflict} onChange={event => setQuantity(event.target.value)} /></label>
           <label className="block text-sm" htmlFor="inventory-reason">{t('inventory.reason')}<select id="inventory-reason" required className={inputClass} value={reason} disabled={saving} onChange={event => setReason(event.target.value)}>{['restock', 'count', 'damage', 'return', 'correction'].map(value => <option key={value} value={value}>{t(`inventory.reasons.${value}`)}</option>)}</select></label>
@@ -149,7 +165,7 @@ export default function AdminInventoryPage() {
           {historyLoading && <p className="mt-4">{t('common.loading')}</p>}
           {dialogError && <button onClick={() => setHistoryAttempt(value => value + 1)} className="min-h-11 underline">{t('common.retry')}</button>}
           {history?.items.length === 0 && <p className="mt-5 text-sm">{t('inventory.noHistory')}</p>}
-          <ol className="mt-4 divide-y divide-neutral-200">{history?.items.map(item => <li key={item.id} className="py-4 text-sm"><p className="font-medium">{item.before} → {item.after} · {t(`inventory.reasons.${item.reason}`)}</p><p className="mt-1 text-xs text-neutral-600">{new Date(item.createdAt).toLocaleString(i18n.resolvedLanguage)} · {item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : t('inventory.deletedActor')}</p>{item.note && <p className="mt-2 whitespace-pre-wrap break-words text-neutral-700">{item.note}</p>}</li>)}</ol>
+          <ol className="mt-4 divide-y divide-neutral-200">{history?.items.map(item => <li key={item.id} className="py-4 text-sm"><p className="font-medium">{item.reason !== 'composition' && `${item.before} → ${item.after} · `}{t(`inventory.reasons.${item.reason}`)}</p><p className="mt-1 text-xs text-neutral-600">{new Date(item.createdAt).toLocaleString(i18n.resolvedLanguage)} · {item.actor ? `${item.actor.firstName} ${item.actor.lastName}` : t('inventory.deletedActor')}</p>{item.note && <p className="mt-2 whitespace-pre-wrap break-all text-neutral-700">{item.note}</p>}</li>)}</ol>
           {history && <Pagination page={historyPage} totalPages={history.pagination.totalPages} onChange={setHistoryPage} />}
         </div>}
     </dialog>}

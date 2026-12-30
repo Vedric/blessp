@@ -154,10 +154,12 @@ test('order summary separates shipping from the discount and marks paid progress
 });
 
 test('admin fulfills an order through each allowed status and persists history', async ({ page }) => {
-  const user = await member(true); const order = await db.order.create({ data: { userId: user.id, orderNumber: `BLP-WF-${crypto.randomBytes(5).toString('hex')}`, totalCents: 8999, status: 'paid', paymentStatus: 'paid', shippingAddress: address, items: { create: { productKey: 'workflow', productName: 'Workflow Hoodie', quantity: 1, unitPriceCents: 8999 } } } });
+  const user = await member(true); const order = await db.order.create({ data: { userId: user.id, orderNumber: `BLP-WF-${crypto.randomBytes(5).toString('hex')}`, totalCents: 8999, status: 'paid', paymentStatus: 'paid', shippingAddress: address, items: { create: { productKey: 'workflow', productName: 'Workflow Set', reservedPartLabels: ['Hoodie · HD-M', 'Pants · PT-M'], quantity: 1, unitPriceCents: 8999 } } } });
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, user.email); await page.goto('/admin/orders'); await page.getByRole('button', { name: new RegExp(order.orderNumber) }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await expect(page.getByText('Hoodie · HD-M × 1')).toBeVisible();
+  await expect(page.getByText('Pants · PT-M × 1')).toBeVisible();
   const select = page.getByRole('combobox', { name: /update status/i });
   for (const status of ['confirmed', 'processing', 'shipped', 'delivered']) {
     if (status === 'shipped') {
@@ -166,6 +168,7 @@ test('admin fulfills an order through each allowed status and persists history',
     }
     await select.selectOption(status);
     await expect(select).toHaveValue(status);
+    await expect(page.getByText('Pants · PT-M × 1')).toBeVisible();
     await expect.poll(async () => (await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(status);
   }
   const history = await db.orderStatusHistory.findMany({ where: { orderId: order.id }, orderBy: { createdAt: 'asc' } }); expect(history.map((h: any) => h.status)).toEqual(['confirmed', 'processing', 'shipped', 'delivered']);

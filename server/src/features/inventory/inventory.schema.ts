@@ -16,3 +16,10 @@ export const InventoryAdjustmentSchema = z.object({
 }).strict();
 export type InventoryQuery = z.infer<typeof InventoryQuerySchema>;
 export type InventoryAdjustment = z.infer<typeof InventoryAdjustmentSchema>;
+
+const components = z.strictObject({ hoodieId: z.string().uuid(), pantsId: z.string().uuid() });
+export const CompositionSchema = z.strictObject({
+  expected: components.nullable(),
+  components: components.nullable(),
+});
+export type Composition = z.infer<typeof CompositionSchema>;

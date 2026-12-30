@@ -364,13 +364,11 @@ export default function CheckoutPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const secret = restored?.clientSecret;
+    if (params.has('payment_intent_client_secret')) window.history.replaceState({}, '', '/checkout');
     if (!restored || authLoading || (!secret && restored.provider !== 'paypal')) return;
     if ((restored.userId ?? null) !== (user?.id ?? null)) {
       sessionStorage.removeItem('blessp_checkout_pending'); sessionStorage.removeItem('blessp_checkout_attempt');
       navigate('/shop', { replace: true }); return;
-    }
-    if (params.has('payment_intent_client_secret') && restored.provider !== 'paypal') {
-      window.history.replaceState({}, '', '/checkout');
     }
     let cancelled = false;
     setCheckingOrder(true);
@@ -396,10 +394,7 @@ export default function CheckoutPage() {
         return;
       }
       if (data.status === 'cancelled') {
-        sessionStorage.removeItem('blessp_checkout_pending');
-        sessionStorage.removeItem('blessp_checkout_attempt');
-        setClientSecret(''); setOrderId(''); setCurrentStep(0);
-        setError(t('checkout.reservationExpired'));
+        resetExpiredReservation();
         return;
       }
       setSummary(orderSummary(data, restored.items));
@@ -415,8 +410,7 @@ export default function CheckoutPage() {
       if (cancelled) return;
       if (error || !paymentIntent) throw new Error('Payment could not be verified');
       if (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing') {
-        setAwaitingConfirmation(true);
-        setError(t('checkout.paymentPending'));
+        await handlePaymentSuccess(restored.items, () => cancelled);
       }
     })().catch(() => { if (!cancelled) setRestoreFailed(true); })
       .finally(() => { if (!cancelled) setCheckingOrder(false); });
@@ -534,31 +528,50 @@ export default function CheckoutPage() {
 
       goNext();
     } catch (err: unknown) {
-      const apiErr = err as { message?: string };
+      const apiErr = err as { message?: string; code?: string };
       if (/cancelled|expired/i.test(apiErr.message ?? '')) {
         sessionStorage.removeItem('blessp_checkout_attempt'); sessionStorage.removeItem('blessp_checkout_pending');
       }
-      setError(apiErr.message || t('checkout.failedPrepare'));
+      setError(apiErr.code === 'INSUFFICIENT_STOCK' ? t('checkout.insufficientStock') : apiErr.message || t('checkout.failedPrepare'));
     } finally {
       setIsPreparingPayment(false);
     }
   };
 
-  const handlePaymentSuccess = async () => {
+  function resetExpiredReservation() {
+    sessionStorage.removeItem('blessp_checkout_pending');
+    sessionStorage.removeItem('blessp_checkout_attempt');
+    setClientSecret('');
+    setOrderId('');
+    setSummary(null);
+    setAwaitingConfirmation(false);
+    setCurrentStep(0);
+    setError(t('checkout.reservationExpired'));
+  }
+
+  const handlePaymentSuccess = async (reserved = displayItems, stopped = () => false) => {
     setIsProcessing(true);
     setAwaitingConfirmation(true);
     try {
-      for (let attempt = 0; attempt < 10; attempt++) {
+      for (let attempt = 0; attempt < 10 && !stopped(); attempt++) {
         const order = isAuthenticated ? await api.get<Order>(`/orders/${orderId}`) : await api.post<Order>('/orders/guest/lookup', { orderNumber, email: guestEmail });
+        if (stopped()) return;
+        if (order.id !== orderId) throw new Error('Checkout reference mismatch');
         if (['paid', 'partially_refunded', 'refunded'].includes(order.paymentStatus)) {
-          await confirmOrder(order, displayItems);
+          await confirmOrder(order, reserved);
           return;
         }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (order.status === 'cancelled') {
+          resetExpiredReservation();
+          return;
+        }
+        if (attempt < 9) await new Promise((resolve) => setTimeout(resolve, 1000));
       }
-      setError(t('checkout.paymentPending'));
-    } catch { setError(t('checkout.paymentPending')); }
-    finally { setIsProcessing(false); }
+    } catch {
+      // La vérification manuelle reste disponible en cas de coupure.
+    } finally {
+      if (!stopped()) setIsProcessing(false);
+    }
   };
 
   const useSavedAddress = (addr: Address) => {
@@ -1017,7 +1030,7 @@ export default function CheckoutPage() {
                     </fieldset>}
                     {!isStripeConfigured && !paypalAvailable && <p role="status" className="mt-4 text-sm text-neutral-700">{t('checkout.unavailable')}</p>}
                     {error && (
-                      <div className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                      <div role="alert" className="mt-4 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                         {error}
                       </div>
                     )}
@@ -1063,7 +1076,7 @@ export default function CheckoutPage() {
                     {awaitingConfirmation ? (
                       <div className="mt-4 space-y-3">
                         <p role="status">{t('checkout.paymentPending')}</p>
-                        <button className="min-h-12 w-full border px-4 py-3" disabled={isProcessing} onClick={handlePaymentSuccess}>
+                        <button className="min-h-12 w-full border px-4 py-3" disabled={isProcessing} onClick={() => handlePaymentSuccess()}>
                           {t('checkout.checkPayment')}
                         </button>
                       </div>

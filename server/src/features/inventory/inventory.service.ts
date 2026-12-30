@@ -5,20 +5,20 @@ import { transaction, lockResource } from '../../core/database/transaction';
 import { ConflictError, NotFoundError, ValidationError } from '../../core/errors/http.errors';
 import type { InventoryAdjustment, InventoryQuery } from './inventory.schema';
 
-const productSelect = { id: true, name: true, picture: true, isActive: true, sizes: true, colors: true } as const;
+const productSelect = { id: true, name: true, category: true, picture: true, isActive: true, sizes: true, colors: true } as const;
 export class InventoryService {
   async list(query: InventoryQuery) {
-    const where: Prisma.ProductVariantWhereInput = {
+    const where: Prisma.VariantAvailabilityWhereInput = {
       product: { deletedAt: null },
       ...(query.status === 'low' ? { stock: { gt: 0, lte: 5 } } : query.status === 'out' ? { stock: 0 } : query.status === 'available' ? { stock: { gt: 0 } } : {}),
       ...(query.search ? { OR: [{ product: { name: { contains: query.search, mode: 'insensitive' } } }, { sku: { contains: query.search, mode: 'insensitive' } }] } : {}),
     };
     const [items, summary, unconfiguredProducts] = await prisma.$transaction([
-      prisma.productVariant.findMany({ where, include: { product: { select: productSelect } }, orderBy: [{ stock: 'asc' }, { id: 'asc' }], skip: (query.page - 1) * query.perPage, take: query.perPage }),
-      prisma.productVariant.aggregate({ where, _count: true, _sum: { stock: true } }),
+      prisma.variantAvailability.findMany({ where, include: { product: { select: productSelect } }, orderBy: [{ stock: 'asc' }, { id: 'asc' }], skip: (query.page - 1) * query.perPage, take: query.perPage }),
+      prisma.variantAvailability.aggregate({ where, _count: true, _sum: { physicalStock: true } }),
       prisma.product.count({ where: { deletedAt: null, variants: { none: {} } } }),
-    ]);
-    return { items, available: summary._sum.stock ?? 0, unconfiguredProducts, pagination: { page: query.page, perPage: query.perPage, totalItems: summary._count, totalPages: Math.ceil(summary._count / query.perPage) } };
+    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return { items, available: summary._sum.physicalStock ?? 0, unconfiguredProducts, pagination: { page: query.page, perPage: query.perPage, totalItems: summary._count, totalPages: Math.ceil(summary._count / query.perPage) } };
   }
 
   async history(variantId: string, page: number, perPage: number) {
@@ -44,7 +44,7 @@ export class InventoryService {
       const variant = await tx.productVariant.findFirst({ where: { id: variantId, product: { deletedAt: null } }, include: { product: { select: { name: true } } } });
       if (!variant) throw new NotFoundError('Variant', variantId);
       if (input.stock === input.expectedStock) throw new ValidationError('The stock adjustment must change the quantity.');
-      const updated = await tx.productVariant.updateMany({ where: { id: variantId, stock: input.expectedStock }, data: { stock: input.stock } });
+      const updated = await tx.productVariant.updateMany({ where: { id: variantId, hoodieId: null, stock: input.expectedStock }, data: { stock: input.stock } });
       if (updated.count !== 1) throw new ConflictError('Stock changed. Reload the current quantity before adjusting it.');
       const adjustment = await tx.stockAdjustment.create({ data: {
         variantId, actorId, productName: variant.product.name, size: variant.size, color: variant.color,

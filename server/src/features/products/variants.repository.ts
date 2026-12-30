@@ -12,18 +12,13 @@ export interface UpdateVariantInput {
 
 export class VariantsRepository {
   async findByProductId(productId: string) {
-    return prisma.productVariant.findMany({
+    const rows = await prisma.variantAvailability.findMany({
       where: { productId },
       orderBy: [{ color: 'asc' }, { size: 'asc' }],
     });
-  }
-
-  async findByProductAndVariant(productId: string, size: string, color: string) {
-    return prisma.productVariant.findUnique({
-      where: {
-        productId_size_color: { productId, size, color },
-      },
-    });
+    return rows.map(({ id, productId, size, color, stock, sku, hoodieId }) => ({
+      id, productId, size, color, stock, sku, shared: hoodieId !== null,
+    }));
   }
 
   async upsertMany(productId: string, variants: UpdateVariantInput[], actorId?: string) {
@@ -42,7 +37,7 @@ export class VariantsRepository {
         if (existing && existing.stock !== v.expectedStock) throw new ConflictError('Stock changed. Reload the current quantity before saving.');
         let variantId: string;
         if (existing) {
-          const updated = await tx.productVariant.updateMany({ where: { id: existing.id, stock: v.expectedStock }, data: { stock: v.stock, sku: v.sku } });
+          const updated = await tx.productVariant.updateMany({ where: { id: existing.id, hoodieId: null, stock: v.expectedStock }, data: { stock: v.stock, sku: v.sku } });
           if (updated.count !== 1) throw new ConflictError('Stock changed. Reload the current quantity before saving.');
           variantId = existing.id;
         } else {
@@ -55,17 +50,6 @@ export class VariantsRepository {
           before: existing?.stock ?? 0, after: v.stock, reason: existing ? 'editor' : 'initial',
         } });
       }
-    });
-  }
-
-  async decrementStock(productId: string, size: string, color: string, quantity: number) {
-    return prisma.productVariant.update({
-      where: {
-        productId_size_color: { productId, size, color },
-      },
-      data: {
-        stock: { decrement: quantity },
-      },
     });
   }
 }

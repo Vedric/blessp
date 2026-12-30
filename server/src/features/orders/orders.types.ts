@@ -5,6 +5,7 @@ export interface OrderItemResponse {
   productId: string | null;
   productKey: string;
   productName: string;
+  components?: string[];
   quantity: number;
   unitPriceCents: number;
   size: string | null;

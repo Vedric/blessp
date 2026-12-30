@@ -11,9 +11,6 @@ import { MfaService } from '../../src/features/auth/mfa.service';
 import { PaymentsService } from '../../src/features/payments/payments.service';
 import { OrdersRepository } from '../../src/features/orders/orders.repository';
 import { OrdersService } from '../../src/features/orders/orders.service';
-import { CartRepository } from '../../src/features/cart/cart.repository';
-import { CouponsService } from '../../src/features/coupons/coupons.service';
-import { CouponsRepository } from '../../src/features/coupons/coupons.repository';
 import { LoyaltyService } from '../../src/features/loyalty/loyalty.service';
 import { LoyaltyRepository } from '../../src/features/loyalty/loyalty.repository';
 import { AnalyticsRepository } from '../../src/features/analytics/analytics.repository';
@@ -25,7 +22,7 @@ afterEach(async () => { jest.restoreAllMocks(); await cleanDatabase(); });
 afterAll(teardownTestDatabase);
 const shipping = { firstName: 'Test', lastName: 'Buyer', addressLine1: '123 Test St', city: 'Montreal', postalCode: 'H2X1Y4', province: 'QC', country: 'CA' };
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
-const orders = new OrdersService(new OrdersRepository(), new CartRepository(), new CouponsService(new CouponsRepository()));
+const orders = new OrdersService(new OrdersRepository());
 async function product(stock = 10, price = 10000) {
   return prisma.product.create({ data: { name: 'Test item', price, sizes: ['M'], colors: ['Black'], variants: { create: { size: 'M', color: 'Black', stock } } } });
 }

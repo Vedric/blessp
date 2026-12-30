@@ -1,5 +1,6 @@
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["views"]
 }
 
 datasource db {
@@ -125,6 +126,7 @@ model Product {
   wishlistItems WishlistItem[]
   reviews       Review[]
   variants      ProductVariant[]
+  availability  VariantAvailability[]
 
   @@index([isActive])
   @@index([onfrontOrder])
@@ -227,6 +229,8 @@ model OrderItem {
   orderId        String  @map("order_id")
   productId      String? @map("product_id")
   productKey     String  @map("product_key")
+  reservedPartLabels String[] @default([]) @map("reserved_part_labels")
+  reservedVariantIds String[] @default([]) @map("reserved_variant_ids")
   productName    String  @map("product_name")
   quantity       Int
   unitPriceCents Int     @map("unit_price_cents")
@@ -237,6 +241,7 @@ model OrderItem {
   product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
+  @@index([reservedVariantIds], type: Gin)
   @@map("order_items")
 }
 
@@ -336,11 +341,37 @@ model ProductVariant {
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
+  hoodieId String? @map("hoodie_id")
+  pantsId  String? @map("pants_id")
+  hoodie   ProductVariant? @relation("SetHoodie", fields: [hoodieId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pants    ProductVariant? @relation("SetPants", fields: [pantsId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  hoodieSets ProductVariant[] @relation("SetHoodie")
+  pantsSets  ProductVariant[] @relation("SetPants")
   adjustments StockAdjustment[]
+
+  @@index([hoodieId])
+  @@index([pantsId])
 
   @@unique([productId, size, color])
   @@index([productId])
   @@map("product_variants")
+}
+
+// Vue SQL créée par la migration shared_stock. Aucune quantité dérivée à synchroniser.
+view VariantAvailability {
+  id            String  @unique
+  productId     String  @map("product_id")
+  product       Product @relation(fields: [productId], references: [id])
+  size          String
+  color         String
+  sku           String?
+  stock         Int
+  partLabels    String[] @map("part_labels")
+  physicalStock Int     @map("physical_stock")
+  hoodieId      String? @map("hoodie_id")
+  pantsId       String? @map("pants_id")
+
+  @@map("variant_availability")
 }
 
 model StockAdjustment {

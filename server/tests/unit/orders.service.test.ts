@@ -6,13 +6,9 @@ jest.mock('@core/database/client', () => ({
 jest.mock('@core/observability/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
-jest.mock('@features/products/variants.repository');
 
 import { OrdersService } from '@features/orders/orders.service';
 import { OrdersRepository } from '@features/orders/orders.repository';
-import { CartRepository } from '@features/cart/cart.repository';
-import { CouponsService } from '@features/coupons/coupons.service';
-import { VariantsRepository } from '@features/products/variants.repository';
 import { NotFoundError, ForbiddenError, ValidationError } from '@core/errors/http.errors';
 import { prisma } from '@core/database/client';
 
@@ -21,9 +17,6 @@ const mockProductFindMany = prisma.product.findMany as jest.Mock;
 describe('OrdersService', () => {
   let service: OrdersService;
   let ordersRepository: jest.Mocked<OrdersRepository>;
-  let cartRepository: jest.Mocked<CartRepository>;
-  let couponsService: jest.Mocked<CouponsService>;
-  let variantsRepository: jest.Mocked<VariantsRepository>;
 
   const userId = 'usr_order-owner';
 
@@ -102,28 +95,7 @@ describe('OrdersService', () => {
       findStatusHistory: jest.fn(),
     } as unknown as jest.Mocked<OrdersRepository>;
 
-    cartRepository = {
-      findByUserId: jest.fn(),
-      findItemById: jest.fn(),
-      addItem: jest.fn(),
-      updateQuantity: jest.fn(),
-      removeItem: jest.fn(),
-      clearCart: jest.fn(),
-    } as unknown as jest.Mocked<CartRepository>;
-
-    couponsService = {
-      applyCoupon: jest.fn(),
-      validateCoupon: jest.fn(),
-    } as unknown as jest.Mocked<CouponsService>;
-
-    variantsRepository = {
-      findByProductId: jest.fn(),
-      findByProductAndVariant: jest.fn(),
-      upsertMany: jest.fn(),
-      decrementStock: jest.fn(),
-    } as unknown as jest.Mocked<VariantsRepository>;
-
-    service = new OrdersService(ordersRepository, cartRepository, couponsService, variantsRepository);
+    service = new OrdersService(ordersRepository);
   });
 
 

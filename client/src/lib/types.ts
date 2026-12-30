@@ -67,6 +67,7 @@ export interface OrderItem {
   productId: string;
   productKey: string;
   productName: string;
+  components?: string[];
   quantity: number;
   unitPriceCents: number;
   size: string;
@@ -169,6 +170,7 @@ export interface AuthTokens {
 }
 
 export interface ProductVariant {
+  shared?: boolean;
   id: string;
   productId: string;
   size: string;
